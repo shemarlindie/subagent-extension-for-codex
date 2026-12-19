@@ -32,7 +32,7 @@ const withHistory = [...previewTasks, ...historyTasks];
  */
 export const withLongList = (options: PreviewOptions): PreviewOptions => ({
   ...options,
-  data: { ...livePreview(), tasks: withHistory },
+  data: { ...(options.data ?? livePreview()), tasks: withHistory },
   addedProjects: [
     ...(options.addedProjects ?? []),
     HISTORY_PROJECT,

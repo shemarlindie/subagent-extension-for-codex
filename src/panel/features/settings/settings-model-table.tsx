@@ -10,10 +10,7 @@ import { SkeletonShape } from "../../shared/components/loading-skeleton/loading-
 import { FormFieldError } from "../../shared/forms/form-field-error.tsx";
 import { FormSelect } from "../../shared/forms/form-select.tsx";
 import { descriptionIds } from "../../shared/utils/description-ids.ts";
-import {
-  WorkerProfileIcon,
-  workerProfileIconName,
-} from "../tasks/list/worker-profile-icon.tsx";
+import { workerProfileIconName } from "../tasks/list/worker-profile-icons.ts";
 import { SettingsSearchContext } from "./search/settings-search-context.ts";
 import { SettingsSearchHighlight } from "./search/settings-search-highlight.tsx";
 import type { SettingsSearchMatch } from "./search/settings-search.ts";
@@ -115,7 +112,7 @@ export function ModelTable({
           modelError && modelErrorId,
         );
 
-        const hasProfileIcon = Boolean(workerProfileIconName(scope.id));
+        const profileIcon = workerProfileIconName(scope.id);
 
         // Without a discovered catalog the model ID is typed instead.
         let modelControl: ReactNode;
@@ -157,9 +154,10 @@ export function ModelTable({
 
         const name = (
           <>
-            {hasProfileIcon && (
-              <WorkerProfileIcon
-                profile={scope.id}
+            {profileIcon && (
+              <Icon
+                name={profileIcon}
+                size={10}
                 className="setting-profile-icon"
               />
             )}
@@ -167,7 +165,7 @@ export function ModelTable({
           </>
         );
 
-        const labelClass = `setting-label${hasProfileIcon ? " setting-profile-label" : ""}`;
+        const labelClass = `setting-label${profileIcon ? " setting-profile-label" : ""}`;
 
         const controls = (
           <>

@@ -9,28 +9,63 @@ changing the extension.
 
 ## Runtime boundaries
 
-```text
-Codex / MCP host                  Standalone browser console
-       | stdio or HTTP MCP                    | HTTP / SSE
-       v                                      v
-stdio proxy ----------------------> shared loopback service
-                                             |
-                           task control, projects, settings,
-                           workspaces, events and SQLite
-                                             |
-                          +------------------+------------------+
-                          |                                     |
-                    Claude provider                       Codex provider
-                          |                                     |
-                    Claude Agent SDK                      stdio JSON lines
-                          |                                     |
-                    Claude Code CLI                       Codex CLI app-server
+```mermaid
+---
+config:
+  themeCSS: |
+    .edgeLabel, .labelBkg { background: transparent; }
+    .edgeLabel p { padding: 3px 8px; border-radius: 6px; font-size: 14px; }
+  flowchart:
+    diagramPadding: 24
+    padding: 12
+    nodeSpacing: 36
+    rankSpacing: 52
+    subGraphTitleMargin:
+      top: 10
+      bottom: 10
+---
+flowchart TB
+    accTitle: Client connections and worker runtimes
+    accDescr {
+        Claude Code chat and the pane share a proxy. Codex uses its own.
+        The Codex panel and Claude Code pane long-poll through their proxies.
+        HTTP MCP clients and the browser console connect directly to the service.
+        The console receives updates over SSE.
+        The service stores state in SQLite and runs both providers.
+    }
+
+    codex[Codex] -->|MCP over stdio| codexProxy[Codex proxy]
+
+    subgraph host[Claude Code]
+        chat[Chat]
+        pane[Delegated Work pane]
+    end
+    chat -->|MCP over stdio| claudeProxy[Claude Code proxy]
+    pane -->|panel_call| claudeProxy
+
+    codexProxy -->|HTTP + long polling| service[Shared local service]
+    claudeProxy -->|HTTP + long polling| service
+    client[MCP client] --->|HTTP /mcp| service
+    browser[Browser console] <--->|HTTP + SSE| service
+
+    service --> codexProvider[Codex provider]
+    service --- db[(SQLite)]
+    service --> claudeProvider[Claude provider]
+    codexProvider -->|JSON lines| app[Codex CLI app-server]
+    claudeProvider -->|Claude Agent SDK| cli[Claude Code CLI]
+
+    classDef default fill:#8497ad12,stroke:#75869a,rx:10px,ry:10px
+    classDef adapter fill:#4b85c71c,stroke:#5385ba,rx:10px,ry:10px
+    class codexProxy,claudeProxy,codexProvider,claudeProvider adapter
+    style host fill:#8497ad0a,stroke:#8497ad70,rx:14px,ry:14px
+    style service fill:#14b8a626,stroke:#0d9488,stroke-width:2px
+    linkStyle default stroke:#718399,stroke-width:1.4px
 ```
 
-One local service serves every host connection for one user. A data-directory
-lease stops other processes from owning the same state. Closing a host
-connection leaves tasks running. A service the plugin started exits once no
-client remains and its tasks finish. See
+One local service manages tasks, projects, settings, workspaces and events for
+all of a user's hosts. A data-directory lease protects its SQLite database.
+Closing a host connection leaves tasks running. A service the plugin started
+exits once no client remains and its tasks finish. See
 [Reconnect after a restart](task-continuation.md#reconnect-after-a-restart).
 
 The packaged stdio proxy connects to the service or launches it. It answers the
@@ -39,7 +74,7 @@ can't exceed the host's MCP startup timeout.
 
 - Tool calls wait up to 60 seconds for the connection.
 - Each connection holds a `/api/service/presence` stream open, which tells the
-  service a client remains. The proxy exits when Codex closes its stdin.
+  service a client remains. The proxy exits when the host closes its stdin.
 - When a call finds the service gone, the proxy starts a new one. It sends the
   call again when the service can't have received it, or when the call is
   read-only. See `src/core/service/platform/service/service-client.ts`.
@@ -51,6 +86,12 @@ can't exceed the host's MCP startup timeout.
 - After a plugin update, the proxy asks an older service it started to drain.
   See
   [Updates and service handoff](task-continuation.md#updates-and-service-handoff).
+
+The Claude Code pane calls `panel_call` on the plugin's stdio proxy. The proxy
+keeps the service token and verifies the mod's random session key on each call
+before using user authority. Only the key's SHA-256 digest enters the
+environment. Without a valid digest, the proxy omits the tool. The mod hides the
+tool from Claude.
 
 [Task continuation](task-continuation.md) covers startup and recovery.
 
@@ -69,15 +110,17 @@ can't exceed the host's MCP startup timeout.
 | `src/main.ts`                            | Service entrypoint                                                           |
 | `src/providers/codex`                    | Codex CLI discovery, native app-server sessions and browser-safe contracts   |
 | `src/providers/claude`                   | Claude SDK integration and browser-safe Claude contracts                     |
-| `src/hosts/codex/service`                | Codex host adapter, stdio proxy, tool instructions and mentions              |
-| `src/core/service/platform/host`         | The host adapter contract                                                    |
+| `src/hosts/codex/service`                | Codex host adapter, stdio proxy entry and mentions                           |
+| `src/hosts/claude-code/service`          | Claude Code host adapter, stdio proxy entry and the pane's tool              |
+| `src/hosts/claude-code/mod`              | The Claude Code mod, which draws the panel in a pane                         |
+| `src/core/service/platform/host`         | The host adapter contract and server instructions                            |
 | `src/core/service/features/tasks`        | Task lifecycle, scheduling, draft delivery, input and storage                |
 | `src/core/service/features/providers`    | Provider contracts, settings, task policy and registration                   |
 | `src/core/service/features/projects`     | Approved roots, registration and host-project policy                         |
 | `src/core/service/features/workspaces`   | Git worktree lifecycle and hardened service Git commands                     |
 | `src/core/service/features/changes`      | Recorded edits, running task and turn diffs, and change inspection           |
 | `src/core/service/features/settings`     | User defaults and settings document                                          |
-| `src/core/service/platform/server`       | HTTP and MCP authentication, transport and tool dispatch                     |
+| `src/core/service/platform/server`       | HTTP and MCP authentication, transport, tool dispatch and the stdio proxy    |
 | `src/core/service/platform/panel`        | Embedded resource, launch scope and optional host context                    |
 | `src/core/service/platform/service`      | Local runtime paths, launcher, lease and startup                             |
 | `src/core/service/platform/database`     | SQLite connection, migrations and transactions                               |
@@ -86,10 +129,13 @@ can't exceed the host's MCP startup timeout.
 | `src/panel/features`, `src/panel/shared` | Feature UI and reusable panel components and integrations                    |
 | `src/panel/transports`                   | Host bridge and standalone console transports                                |
 | `src/core/shared/<feature>`              | Browser-safe contracts and pure domain functions shared by service and panel |
-| `plugins/codex`                          | Codex plugin manifest, MCP server entry, skills and package name             |
+| `plugins/codex`, `plugins/claude-code`   | Each host's plugin manifest, MCP server entry and package name               |
+| `skills`                                 | The delegation skill both plugins ship                                       |
 | `dev/`                                   | Development tooling, the panel dev host and fixtures                         |
 
-[Panel architecture](panel-architecture.md) covers the panel's internal layout.
+[Panel architecture](panel-architecture.md) covers the controller and feature
+logic shared by the [React panel](react-panel.md) and
+[Claude Code mod](claude-code-mod.md).
 
 ### Import rules
 
@@ -100,14 +146,15 @@ Oxlint also checks production imports by owner and runtime.
   A host can also import providers.
 - The panel imports its own modules and browser-safe core contracts. Its entry
   point in `src/panel/app/app.ts` can also import provider definitions.
+- The Claude Code mod imports panel modules and browser-safe core contracts. Its
+  build fails if a panel module brings in React.
 - The service entrypoint in `src/main.ts` can import core, providers and hosts.
   Other production modules cannot import the entrypoint.
 
-The service entrypoint, panel entrypoint and Codex stdio proxy register the
-browser-safe definitions through `src/providers/register.ts` before reading
-settings or tool schemas. Claude comes first and supplies the default worker.
-The fixture definition keeps its model settings available. Each service
-entrypoint chooses which workers to construct through its runtime registrations.
+The service, both panels and both proxies load provider definitions from
+`src/providers/register.ts` before reading settings or tool schemas. Each host
+sets its [default provider](configuration.md#provider-selection). The service
+chooses which workers to run.
 
 Service code runs in Node. Panel and shared modules cannot import service code
 or Node built-ins. Shared modules cannot import database or Claude SDK runtime
@@ -121,24 +168,16 @@ placement.
 
 ### Host adapters
 
-Core reads no host-specific metadata, headers or names. A host supplies them
-through a `HostAdapter`, defined in
-`src/core/service/platform/host/host-adapter.ts`:
+Each [host adapter](../src/core/service/platform/host/host-adapter.ts) defines
+the host's default provider, MCP capabilities, instructions and request hints.
+Codex also supplies MCP App tools and resources.
 
-- MCP server capabilities and instructions.
-- Hints from each request's metadata: the chat's directory and conversation.
-  Each MCP call reads them once through `readHints`, which drops a directory
-  over the path limit. They correlate and suggest, and never grant access.
-- The panel's tool names and resource URI, and the metadata for the panel tools,
-  the panel resource and task tools that open the panel.
-- Its own tools for the tool API, and their registration on the service's `/mcp`
-  server.
-
-`src/main.ts` passes the Codex adapter from `src/hosts/codex/service/host.ts` to
-the service, and the stdio proxy uses the same adapter. The service serves one
-host.
-
-The proxy forwards the directory hint to the tool API in `X-Host-Directory`.
+Each proxy sends its host in `X-Host` and its directory hint in
+`X-Host-Directory`. The first adapter, Codex, handles `/mcp` and requests
+without a host header. Directory and conversation hints establish context
+without granting access. The one exception is the Claude Code
+[session project](host-capabilities.md#claude-code-session-project), which a
+task start approves.
 
 ### Event payloads
 
@@ -192,6 +231,11 @@ The embedded panel uses the authenticated MCP bridge. The standalone console
 uses service HTTP endpoints and session authentication. Keep service bearer
 credentials out of URLs and model-visible output.
 
+The Claude Code mod stores its pane key in
+[session state (`$.state`)](https://github.com/anthropics/claude-code/blob/v2.1.341/mods/types/claude-code.d.ts#L4914-L4924),
+which other plugins in the same session can read.
+[Install only plugins you trust](https://code.claude.com/docs/en/plugins/security).
+
 ## Context and result delivery
 
 Launch context includes repository, revision, conversation and selected task.
@@ -200,12 +244,16 @@ Resolving it is read-only.
 owns precedence and registration rules. Task selection, forms and polling
 respect the current scope and discard stale responses.
 
-The console's SSE notifications only tell it when to read the panel's view
-again. The embedded panel holds one long poll, which returns that view with each
-change, so a change needs no read after the poll returns.
+The Codex panel and Claude Code pane long-poll the service for updates. Hidden
+panels let the current poll finish and pause until they reopen. Claude Desktop
+keeps the same poll running while the conversation has active tasks. It receives
+compact task previews only when they change. After a pause or connection
+failure, the next poll returns immediately.
 
-The parent learns of worker results by polling `list_messages`. The service
-records which updates the parent has read, and the panel can send the rest to
-the chat on request. See
-[Pending worker updates](panel-guide.md#pending-worker-updates) and
+The browser console receives updates through server-sent events (SSE).
+
+The parent can long-poll `list_messages` for worker results. The service records
+which updates the parent has read, and the panel can send the rest to the chat
+on request. See [Pending worker updates](panel-guide.md#pending-worker-updates)
+and
 [Panel messages to the parent chat](host-capabilities.md#panel-messages-to-the-parent-chat).

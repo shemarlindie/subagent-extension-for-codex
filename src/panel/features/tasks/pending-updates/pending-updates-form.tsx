@@ -16,6 +16,7 @@ import {
 } from "./pending-update-tracker.ts";
 import {
   pendingUpdatesMessage,
+  selectedUpdates,
   UPDATE_LABELS,
 } from "./pending-updates-message.ts";
 
@@ -37,14 +38,7 @@ function PendingUpdatesForm() {
 
   const tasks = pendingUpdates(pendingState);
 
-  const selected = tasks
-    .map((task) => ({
-      ...task,
-      updates: task.updates.filter((u) => !unchecked.has(u.event_id)),
-    }))
-    .filter((task) => task.updates.length);
-
-  const ids = selected.flatMap((task) => task.updates.map((u) => u.event_id));
+  const { selected, ids } = selectedUpdates(tasks, unchecked);
   const disabled = busy || stale || !ids.length;
 
   const check = (eventIds: number[], checked: boolean) =>

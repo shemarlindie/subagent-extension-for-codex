@@ -1,5 +1,6 @@
 // Tasks whose worker shows a plan: one in progress, one made stale by a steer,
-// one finished and one that ended with its turn while it had steps left.
+// one still working after its last step, one finished and one that ended with
+// its turn while it had steps left.
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
 import type { PlanStep } from "../../../src/core/shared/tasks/plan-contract.ts";
 import {
@@ -136,7 +137,17 @@ const doneReply =
 done.say(doneReply);
 done.finish(doneReply, 1, { duration_ms: 400000, total_cost_usd: 1.18 });
 
-export const planTimelines = [progress, stale, unfinished, done];
+// The worker finishes its plan and keeps working before it replies.
+const extra = new PlanTimeline("preview-plan-extra", at(179), 7400);
+begin(extra, ["Read", "Edit", "Bash"]);
+extra.plan({ items: pending(billingSteps.slice(4)) });
+extra.plan({ advance: true });
+extra.plan({ advance: true });
+extra.plan({ advance: true });
+extra.say("All steps are done. Running the full suite once more.");
+extra.toolStart("Bash", { command: "npm test" });
+
+export const planTimelines = [progress, stale, extra, unfinished, done];
 
 const description =
   "Split billing into invoices and payments without changing public behaviour.";
@@ -155,7 +166,7 @@ export const planTasks: Task[] = [
     title: "Plan: split billing",
     status: "running",
     plan: progress.taskPlan(),
-    run_started_at: at(170),
+    run_started_at: new Date(Date.now() - 6 * 60_000).toISOString(),
     ...timestamps(170, 6),
   },
   {
@@ -165,8 +176,18 @@ export const planTasks: Task[] = [
     title: "Plan: steered mid-step",
     status: "running",
     plan: stale.taskPlan({ stale: true }),
-    run_started_at: at(172),
+    run_started_at: new Date(Date.now() - 3 * 60_000).toISOString(),
     ...timestamps(172, 3),
+  },
+  {
+    ...planTask,
+    ...worktree(extra.taskId),
+    id: extra.taskId,
+    title: "Plan: working after its last step",
+    status: "running",
+    plan: extra.taskPlan(),
+    run_started_at: new Date(Date.now() - 4 * 60_000).toISOString(),
+    ...timestamps(179, 4),
   },
   {
     ...planTask,

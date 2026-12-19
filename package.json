@@ -15,7 +15,7 @@
   "type": "module",
   "scripts": {
     "build": "npm run schemas:generate && tsc -p tsconfig.service.json && npm run build:bundles",
-    "build:bundles": "npm run clean && node scripts/build-service.mjs && node scripts/build-panel.mjs",
+    "build:bundles": "npm run clean && node scripts/build-service.mjs && node scripts/build-panel.mjs && node scripts/build-mod.mjs",
     "check": "npm run schemas:check && node scripts/run-parallel.mjs check:source build:bundles",
     "check:claude-policy": "tsx scripts/check-claude-policy.mjs",
     "check:codex-policy": "tsx scripts/check-codex-policy.mjs",
@@ -25,6 +25,7 @@
     "demo": "npm run build && node scripts/demo.mjs",
     "predev": "npm run schemas:generate",
     "dev": "node --watch --import tsx --env-file-if-exists=.env src/main.ts",
+    "dev:mod": "node scripts/dev-mod.mjs",
     "dev:plugin": "node scripts/dev-plugin.mjs",
     "dev:reset": "node --import tsx --env-file-if-exists=.env dev/service/reset-data.ts",
     "dev:ui": "vite",
@@ -34,8 +35,10 @@
     "knip": "knip",
     "lint": "oxlint --type-aware && markdownlint-cli2",
     "mcp": "node --enable-source-maps dist/stdio.js",
+    "panel:capture": "tsx dev/panel/capture/index.ts",
     "panel:fixtures": "tsx dev/panel/scenarios/list-fixtures.ts",
-    "panel:screenshot": "tsx dev/panel/capture/screenshot.ts",
+    "panel:record": "tsx dev/panel/capture/record.ts",
+    "prepare": "node scripts/prepare-mod-types.mjs",
     "projects": "node --enable-source-maps --env-file-if-exists=.env dist/projects-cli.js",
     "release:assemble": "node scripts/assemble-release.mjs",
     "release:prepare": "node scripts/prepare-release.mjs",
@@ -53,7 +56,7 @@
     "test:unit": "vitest run --project unit --project unit-dom",
     "test:watch": "vitest",
     "typecheck": "npm run schemas:check && npm run typecheck:source",
-    "typecheck:source": "tsc -p tsconfig.service.json && tsc -p tsconfig.panel.json && tsc -p tsconfig.test.json"
+    "typecheck:source": "tsc -p tsconfig.service.json && tsc -p tsconfig.panel.json && tsc -p tsconfig.mod.json && tsc -p tsconfig.test.json"
   },
   "allowScripts": {
     "esbuild@0.28.2": true,
@@ -73,6 +76,7 @@
   "devDependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.3.351",
     "@base-ui/react": "^1.9.0",
+    "@electron/asar": "^4.3.4",
     "@formkit/auto-animate": "^0.10.3",
     "@ianvs/prettier-plugin-sort-imports": "^4.7.1",
     "@modelcontextprotocol/ext-apps": "^1.7.5",
@@ -93,6 +97,7 @@
     "@types/semver": "^7.8.0",
     "@types/use-sync-external-store": "^1.7.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "@xterm/xterm": "^6.0.0",
     "diff": "9.0.0",
     "drizzle-kit": "1.0.0-rc.5",
     "drizzle-orm": "1.0.0-rc.5",

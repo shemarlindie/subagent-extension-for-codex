@@ -1,11 +1,34 @@
 import { taskDeletionPreviewSchema } from "../../../../core/shared/tasks/deletion-contract.generated.ts";
 import type { TaskDeletionPreview } from "../../../../core/shared/tasks/deletion-contract.ts";
+import { pendingWork } from "../../../../core/shared/tasks/pending-work.ts";
 import type { Controller } from "../../../app/state/controller.ts";
+import type { Task } from "../../../app/state/types.ts";
 import { sessionAlreadyRemoved } from "./session-already-removed.ts";
 
 /** Tasks by ID, or every task of a project. */
 export type DeletionSelection =
   string[] | { repository: string } | { missing: string[] };
+
+/** Users can always opt out when a refresh makes session deletion unavailable. */
+export function sessionDeletionOption(
+  preview: TaskDeletionPreview | undefined,
+  single: boolean | undefined,
+  checked: boolean,
+  busy: boolean,
+) {
+  const session = preview?.sessionDeletion;
+
+  return {
+    label: single
+      ? "Also delete the agent task"
+      : "Also delete the agent tasks",
+    help: session
+      ? (session.message ?? "Includes any remaining provider sessions.")
+      : "Checking session files…",
+    checked,
+    disabled: busy || (!session?.available && !checked),
+  };
+}
 
 type Tools = Pick<Controller, "tool">;
 
@@ -31,18 +54,66 @@ export async function readDeletionPreview(
   return parsed.data;
 }
 
-/** Deletes the tasks a preview listed, under that preview's confirmation. */
-export const deleteTasks = (
+type DeletionReview = {
+  includeSession: boolean;
+  confirmation?: string;
+  reload: () => void;
+};
+
+/** Delete only the reviewed selection. A failed request needs a fresh preview. */
+export async function deleteTasks(
   controller: Tools,
   ids: string[],
-  includeSession: boolean,
-  confirmation: string,
-) =>
-  controller.tool("app_delete_tasks", {
-    task_ids: ids,
-    delete_agent_task: includeSession,
-    confirmation,
+  { includeSession, confirmation, reload }: DeletionReview,
+) {
+  if (!confirmation) {
+    throw new Error("Review the removal list before deleting.");
+  }
+
+  try {
+    await controller.tool("app_delete_tasks", {
+      task_ids: ids,
+      delete_agent_task: includeSession,
+      confirmation,
+    });
+  } catch (error) {
+    reload();
+    throw error;
+  }
+}
+
+/** Use current task status when work finishes while the preview is open. */
+export function deletionWarnings(
+  preview: TaskDeletionPreview | undefined,
+  listed: Task[],
+) {
+  const tasks = preview?.tasks ?? [];
+  const byId = new Map(listed.map((task) => [task.id, task]));
+
+  const work = tasks.map((target) => {
+    const task = byId.get(target.id);
+
+    return task ? pendingWork(task) : target.pending;
   });
+
+  const trees = tasks.some(
+    ({ session }) => session?.tree && !sessionAlreadyRemoved(session),
+  );
+
+  const single = tasks.length === 1;
+
+  return {
+    work,
+    lead: single
+      ? "Deleting the task first does the following:"
+      : "Deleting these tasks first does the following:",
+    treeWarning:
+      trees &&
+      (single
+        ? "Delete this task and all its child sessions, including any added before deletion finishes?"
+        : "Delete the selected Codex tasks and all their child sessions, including any added before deletion finishes?"),
+  };
+}
 
 function plural(label: string) {
   return label + (label.toLowerCase() === "branch" ? "es" : "s");

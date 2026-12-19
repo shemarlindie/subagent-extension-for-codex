@@ -177,7 +177,7 @@ function report() {
   return [
     "# Panel render report",
     "",
-    `${results.length} scenarios, most wasted renders first. Counts cover components declared in \`src/panel\`. A render is wasted when its output matches the output before it. See [Panel architecture](../docs/panel-architecture.md#render-report).`,
+    `${results.length} scenarios, most wasted renders first. Counts cover components declared in \`src/panel\`. A render is wasted when its output matches the output before it. See [React panel](../docs/react-panel.md#render-report).`,
     "",
     "## Summary",
     "",

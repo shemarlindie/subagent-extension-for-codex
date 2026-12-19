@@ -20,6 +20,7 @@
     "src/core/service",
     "src/providers/claude/service",
     "src/hosts/codex/service",
+    "src/hosts/claude-code/service",
     "src/core/shared",
     "src/providers/claude/shared"
   ],

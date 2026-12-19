@@ -11,7 +11,7 @@ import {
 } from "../../../src/core/shared/tasks/model.ts";
 import * as taskList from "../../../src/core/shared/tasks/task-list.ts";
 import { fixtureCommands } from "../../service/fixture-provider-metadata.ts";
-import { previewAbout, previewCodexWorker } from "./about.ts";
+import { catalogRead, previewAbout, previewCodexWorker } from "./about.ts";
 import { PREVIEW_ARCHIVE_TOOLS, previewArchiveTool } from "./archive-tools.ts";
 import { previewTasks } from "./fixtures.ts";
 import { livePreview, type PreviewData } from "./live-preview.ts";
@@ -188,7 +188,8 @@ function panelContext(args: Record<string, unknown>, options: PreviewOptions) {
       : {}),
     panel_scope: {
       conversation_id: conversation,
-      ...(repository
+      // A missing checkout's old path would exclude its own task.
+      ...(repository && project !== null
         ? {
             repository,
             ...(project && { project }),
@@ -540,7 +541,7 @@ export function previewTool(
               ({ name }) => !["clear", "color", "model"].includes(name),
             ),
     },
-    list_workers: [
+    list_workers: catalogRead(args.catalog, [
       {
         provider: "claude",
         profiles: [...roles],
@@ -559,7 +560,7 @@ export function previewTool(
         },
       },
       { ...previewCodexWorker, policy: options.managedPolicy?.codex },
-    ],
+    ]),
     // Built with the service's own section builder, so the preview matches it.
     get_settings: previewSettings(options),
     app_export_settings: { document: JSON.stringify(previewSettingsDefaults) },

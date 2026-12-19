@@ -21,6 +21,11 @@ npm ci
 cp -n .env.example .env
 ```
 
+`npm ci` downloads the
+[Claude Code mod types](claude-code-mod.md#claude-code-api). Run
+`npm run prepare` if you skipped install scripts or switched to a branch that
+uses a different version of the types.
+
 `npm run dev`, `npm start`, `npm run projects`, `npm run dev:reset` and
 `npm run dev:ui` load `.env` when present. Shell variables take precedence.
 `.env` is gitignored, and the example keeps data in `.subagent-platform/live`.
@@ -43,14 +48,19 @@ Use `npm run projects` to manage
 
 ## Choosing a development tool
 
-| Command          | Use for                                                     | Worker                                                 |
-| ---------------- | ----------------------------------------------------------- | ------------------------------------------------------ |
-| `npm run dev:ui` | UI development, prepared scenarios and host/layout controls | Prepared fixtures, or a connected backend in live mode |
-| `npm run demo`   | Interactive service testing with disposable data            | Fixture worker with no model calls                     |
-| `npm run dev`    | Backend development                                         | Claude and Codex model calls can incur costs           |
+| Command           | Use for                                                     | Worker                                                 |
+| ----------------- | ----------------------------------------------------------- | ------------------------------------------------------ |
+| `npm run dev:ui`  | UI development, prepared scenarios and host/layout controls | Prepared fixtures, or a connected backend in live mode |
+| `npm run dev:mod` | The Claude Code mod in a terminal                           | Prepared fixtures                                      |
+| `npm run demo`    | Interactive service testing with disposable data            | Fixture worker with no model calls                     |
+| `npm run dev`     | Backend development                                         | Claude and Codex model calls can incur costs           |
 
-In the dev host, **Data: live** connects to the workers in the running service.
-[Demo](#demo) shows how to pair the dev host with the fixture worker.
+Use `npm run panel:capture` to
+[drive either panel](ui-verification.md#drive-either-panel) with fixtures. For
+terminal checks, run `npm run dev:mod`, then the `claude --plugin-dir` command
+it prints. Enter `/delegated-work` to open the pane. Panel settings last only
+for the fixture session. For native checks, follow the
+[isolated Claude Desktop setup](claude-code-mod.md#check-in-claude-desktop).
 
 ## Run the service
 
@@ -101,11 +111,18 @@ Windows, stop the service manually first.
 npm run dev:ui
 ```
 
-This starts Vite at `http://127.0.0.1:5317` with React Fast Refresh and CSS hot
-replacement. The page hosts the real panel and lets you vary launch scope,
-theme, display mode, width and host capabilities.
-[UI verification](ui-verification.md) covers the workflow, host controls,
-fixture catalogue and style variables.
+Open `http://127.0.0.1:5317` and choose a **Surface**. Both panels share fixture
+settings, launch scope, theme, width and the inspector.
+[UI verification](ui-verification.md#scope-and-host-controls) covers controls
+and direct links.
+
+- **Codex** supports React Fast Refresh, CSS hot replacement and live data.
+- **Claude Code** uses the
+  [desktop renderer](ui-verification.md#claude-code-pane-captures) and an
+  isolated fixture session on localhost. Choose **Relaunch** to rebuild the mod
+  after edits.
+
+### Codex data sources
 
 **Data: fixtures** checks the UI without a production service. Prepared fixtures
 cannot start provider tasks, but supported Chat interactions update simulated
@@ -127,8 +144,9 @@ at `/service`. The proxy adds the admin token server-side and drops the browser
   `admin-token`.
 - Start the service first, and restart Vite after the service changes ports.
 
-For Claude execution against throwaway data, give both processes the same data
-directory. The dev host reads the service's port from `service.json`:
+For a fixture worker, follow [Demo](#demo). For Claude execution against
+throwaway data, give both processes the same data directory. The dev host reads
+the service's port from `service.json`:
 
 ```sh
 SUBAGENT_PLATFORM_DATA=/tmp/panel-dev PORT=4399 npm run dev
@@ -300,8 +318,8 @@ To pair fixture worker tasks with UI hot reload:
    SUBAGENT_PLATFORM_URL=http://127.0.0.1:17317 npm run dev:ui
    ```
 
-3. Open `http://127.0.0.1:5317`, choose **Data: live** and **Launch: global**,
-   then **Relaunch**.
+3. Open `http://127.0.0.1:5317`, choose **Codex**, **Data: live** and **Launch:
+   global**, then **Relaunch**.
 4. Select the demo repository in New task.
 
 The panel sends real requests, so you can create tasks, send follow-ups, answer
@@ -339,8 +357,10 @@ curl -s http://127.0.0.1:17317/api/tools/get_settings \
 
 | Change                               | To see it                                                               |
 | ------------------------------------ | ----------------------------------------------------------------------- |
-| `src/panel/` in the dev host         | Nothing. Fast Refresh applies it                                        |
+| `src/panel/` in the Codex dev host   | Nothing. Fast Refresh applies it                                        |
 | `src/panel/` in Codex or the console | `npm run build`, then reopen the panel or reload the page               |
+| Claude Code pane in the dev host     | Choose **Relaunch**                                                     |
+| Claude Code terminal fixture         | Run `npm run dev:mod`, then restart the session                         |
 | Service code                         | `npm run dev` restarts automatically. Restart `npm start` after a build |
 | Shared modules                       | Refresh the panel as above. `npm run dev` restarts automatically        |
 | Tool metadata or panel resource URI  | Restart the service, then reload the MCP connection in Codex            |
@@ -409,30 +429,31 @@ types into this generator.
 
 ## Build
 
-`npm run build` regenerates validation schemas, cleans `dist/`, type checks the
-service, and builds the service entrypoints and `dist/app.html`. Each build
-rejects imports from the other runtime, development tooling and tests.
+`npm run build` regenerates schemas, cleans `dist/`, type checks the service and
+builds the service, browser panel (`dist/app.html`) and Claude Code mod
+(`dist/mod.js`). The builds enforce runtime boundaries and exclude tests and
+development tools.
 
 - The service bundle includes its runtime packages, so an extracted package runs
   without `node_modules`. It ships no Claude Code binary and launches the
   installed [Claude Code CLI](claude-cli.md).
-- The entries `dist/main.js`, `dist/stdio.js` and `dist/projects-cli.js` print
-  what to install when Node is older than `engines.node`.
+- The entries `dist/main.js`, `dist/stdio.js`, `dist/claude-code-stdio.js` and
+  `dist/projects-cli.js` print what to install when Node is older than
+  `engines.node`.
 
-Each host's plugin files live in `plugins/<host>`. Codex is the only host so
-far. After a build, `npm run release:assemble` creates each host's package in
-`release/<host>`, which the release publishes to npm. The package holds only
-what the installed plugin runs or shows: the plugin folder's files, `dist/`,
-`migrations/`, `assets/`, the README and `LICENSE`. Guides stay on GitHub, so
-the README's links to `docs/` don't resolve inside an extracted package.
+`npm run release:assemble` builds a local marketplace in `release/<host>` for
+each plugin in `plugins/<host>`. Both packages include the service, browser
+panel, migrations, assets, delegation skill, README and license. Each ships its
+own proxy. Only the Claude Code package includes the mod.
 
-The package's manifest has no scripts or dependencies. Its npm name, description
-and keywords come from `plugins/<host>/package.json`, the plugin ID from
-`plugins/<host>/plugin.json`, and its version and other metadata from the root
-`package.json`, the version source. An `.agents/plugins/marketplace.json` lists
-the plugin with source `./`, so the directory is both a Codex marketplace and
-the plugin. [Install a local build](#install-a-local-build) installs it, and
-[Releasing and CI](releasing.md) publishes it.
+The package name, description and keywords come from
+`plugins/<host>/package.json`, and the plugin ID from the host's plugin
+manifest, `plugins/codex/plugin.json` or
+`plugins/claude-code/.claude-plugin/plugin.json`. The root `package.json`
+supplies the version and other metadata. Packages omit scripts, dependencies and
+the guides under `docs/`. [Install a local build](#install-a-local-build)
+installs a package. The [release workflow](releasing.md) publishes only the
+Codex package.
 
 Adding the checkout itself (`codex plugin marketplace add ./`) adds `main`'s
 marketplace, which installs the version it lists from npm, so test local builds
@@ -442,7 +463,7 @@ The assembled marketplace takes its name and display name from `main`'s. The
 name `shemarlindie` is part of the plugin ID and its `PLUGIN_DATA` path, so it
 must not change.
 
-Two package suites in `npm test` cover the result:
+Two suites in `npm test` check the Codex package:
 
 - `tests/integration/package/packed-artifact.test.ts` checks startup,
   transports, CLI readiness and restarts from an extracted package outside the
@@ -474,10 +495,13 @@ npm run dev:plugin -- update
 npm run dev:plugin -- uninstall
 ```
 
-Install and update build and assemble `./release/codex` before replacing the
-plugin and its `shemarlindie` marketplace. This also switches a published
-installation to the local build. Uninstall is safe to repeat and keeps task
-data.
+These commands target Codex. Append `--host claude-code` to any command for
+Claude Code. Both plugins share a service and data, so install the same build in
+both hosts.
+
+Install and update replace the plugin and its `shemarlindie` marketplace with
+the local build from `release/<host>`. Uninstall keeps task data and is safe to
+repeat.
 
 A terminal prompt offers to stop the running plugin service, defaulting to No.
 Noninteractive runs leave it alone. Add `--stop-service` to any command to stop
@@ -487,12 +511,13 @@ turns get up to 10 minutes to finish before the rest are interrupted.
 Development services are left alone. A failed requested stop returns exit 1 even
 if installation or removal succeeded.
 
-Reopen the panel and restart Codex for the new proxy and skills. Same-version
-backend changes take effect after the service exits and the next proxy call
-starts it again. Close existing Codex connections after uninstalling.
+Restart the host to load the new proxy and skills. For same-version backend
+changes, stop the service too. The next proxy call starts it again. After
+uninstalling, close existing host connections so the service can exit when idle.
 
-The script honors `CODEX_BIN`, `CODEX_HOME` and the shell's
-`SUBAGENT_PLATFORM_DATA`. It ignores the checkout's `.env`.
+The script reads `SUBAGENT_PLATFORM_DATA` from the shell and ignores `.env`. For
+Codex it honors `CODEX_BIN` and `CODEX_HOME`. For Claude Code it runs `claude`
+from `PATH`.
 
 ## Checks
 
@@ -506,8 +531,8 @@ Install Chromium once after setup, and again when a Playwright upgrade needs it.
 - `npm run typecheck` checks schema freshness and TypeScript across production,
   development and test code.
 - `npm test` checks schema freshness, then runs formatting, lint, unused code
-  and all three TypeScript projects alongside the build and tests. Every check
-  and test must pass.
+  and TypeScript checks alongside the build and tests. Every check and test must
+  pass.
 - `npm run check` runs the checks and build without tests. It checks schemas
   without rewriting them and builds fresh bundles without repeating type checks.
 
@@ -517,14 +542,14 @@ own.
 
 For focused checks during iteration:
 
-| Command                      | Runs                                                                |
-| ---------------------------- | ------------------------------------------------------------------- |
-| `npm run test:e2e`           | Browser flows, after a build                                        |
-| `npm run test:unit`          | Vitest `unit` and `unit-dom` projects                               |
-| `npm run test:integration`   | Vitest `integration` project                                        |
-| `npx vitest run <test-file>` | One test file                                                       |
-| `npm run test:watch`         | Vitest in watch mode                                                |
-| `npm run report:renders`     | [Render report](panel-architecture.md#render-report), informational |
+| Command                      | Runs                                                         |
+| ---------------------------- | ------------------------------------------------------------ |
+| `npm run test:e2e`           | Browser flows, after a build                                 |
+| `npm run test:unit`          | Vitest `unit` and `unit-dom` projects                        |
+| `npm run test:integration`   | Vitest `integration` project                                 |
+| `npx vitest run <test-file>` | One test file                                                |
+| `npm run test:watch`         | Vitest in watch mode                                         |
+| `npm run report:renders`     | [Render report](react-panel.md#render-report), informational |
 
 The Vitest commands skip the `npm test` preflight. Regenerate schemas after
 contract edits, and build first when a test reads `dist/`. Vitest hides console

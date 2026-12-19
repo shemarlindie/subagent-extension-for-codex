@@ -1,10 +1,12 @@
+import { currentActivityStatus } from "../../../../core/shared/tasks/activity/activity-status.ts";
 import type {
   ChatItem,
   ChatMessage,
   ChatViewedImage,
 } from "../../../../core/shared/tasks/conversation/chat.ts";
 import { busyStatuses } from "../../../../core/shared/tasks/model.ts";
-import type { Task } from "../../../app/state/types.ts";
+import { rowStatus } from "../../../../core/shared/tasks/task-status.ts";
+import type { Snapshot, Task } from "../../../app/state/types.ts";
 import { completeParagraphs } from "./drafts/complete-paragraphs.ts";
 import type { DraftState } from "./drafts/draft-state.ts";
 
@@ -27,9 +29,16 @@ export type ImageGroup = {
 
 export type TimelineItem = ChatItem | ChildStart | ImageGroup;
 
+/** What a row of viewed images says. */
+export const viewedImagesLabel = (count: number) =>
+  count === 1 ? "Viewed an image" : `Viewed ${count} images`;
+
+/** A row of Chat once viewed images are grouped. */
+export type ChatRow = Exclude<TimelineItem, ChatViewedImage>;
+
 /** Joins consecutive viewed images. Any other item between them ends a group. */
 export function groupImages(items: TimelineItem[]) {
-  const grouped: Exclude<TimelineItem, ChatViewedImage>[] = [];
+  const grouped: ChatRow[] = [];
 
   for (const item of items) {
     const previous = grouped.at(-1);
@@ -57,6 +66,21 @@ export function composerMode(task: Task): ComposerMode {
   if (task.pending_input) return "input";
 
   return busyStatuses.includes(task.status) ? "busy" : "idle";
+}
+
+/** What the worker is doing now, while the conversation is active. */
+export function chatStatus(task: Task | undefined, events: Snapshot["events"]) {
+  if (!task || composerMode(task) !== "busy") return;
+  if (task.status !== "running") return rowStatus(task);
+
+  const activity = events.length
+    ? currentActivityStatus(events, task)
+    : task.live_activity;
+
+  if (!activity) return rowStatus(task);
+  const { kind } = rowStatus({ ...task, live_activity: activity });
+
+  return { kind, label: activity.text };
 }
 
 /** A budget the task has used up, with the amounts used and allowed. */
@@ -154,4 +178,13 @@ export function draftRow(
       text,
     },
   };
+}
+
+/** The question the task's latest turn ended with, while it waits for an answer. */
+export function openAsk(task: Task) {
+  const { reply } = task;
+
+  return reply?.turn === task.turn && composerMode(task) === "idle"
+    ? reply.ask
+    : undefined;
 }

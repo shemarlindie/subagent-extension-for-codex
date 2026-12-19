@@ -6,7 +6,7 @@ import type { Worker } from "../../../app/state/types.ts";
 import { SelectField } from "../../../shared/components/select/select-field.tsx";
 import { Field } from "../../../shared/forms/fields.tsx";
 import { FormFieldError } from "../../../shared/forms/form-field-error.tsx";
-import { workerProfileIconName } from "../../tasks/list/worker-profile-icon.tsx";
+import { workerProfileIconName } from "../../tasks/list/worker-profile-icons.ts";
 import { pendingPlaceholder, type DelegateValues } from "../delegate-values.ts";
 import { workerProfiles } from "../delegation.ts";
 

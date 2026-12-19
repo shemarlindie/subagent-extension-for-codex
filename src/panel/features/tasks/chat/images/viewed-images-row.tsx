@@ -6,7 +6,7 @@ import type { ChatViewedImage } from "../../../../../core/shared/tasks/conversat
 import { Chevron } from "../../../../shared/components/chevron.tsx";
 import { Icon } from "../../../../shared/components/icons/icons.tsx";
 import { useAnimatedHeight } from "../../../../shared/components/motion/use-animated-height.ts";
-import type { ImageGroup } from "../chat-model.ts";
+import { viewedImagesLabel, type ImageGroup } from "../chat-model.ts";
 import { ImageGallery } from "./image-gallery.tsx";
 import { useFollowEnd } from "./use-follow-end.ts";
 import type { ImageReads } from "./use-viewed-image.ts";
@@ -60,9 +60,7 @@ export const ViewedImagesRow = memo(function ViewedImagesRow({
     >
       <Collapsible.Trigger className="viewed-images-trigger">
         <Icon name="image" size={14} />
-        {images.length === 1
-          ? "Viewed an image"
-          : `Viewed ${images.length} images`}
+        {viewedImagesLabel(images.length)}
         <Chevron size={9} />
       </Collapsible.Trigger>
       <Collapsible.Panel className="collapse-panel">

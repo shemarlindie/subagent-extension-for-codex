@@ -11,6 +11,8 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { OPENAI_FILE_OPEN_METHOD } from "@openai/mcp-extensions/app";
 import { z } from "zod";
 
+import { inspectToolArgs, inspectToolResult } from "./inspect-tool.ts";
+
 export type PanelBridgeOptions = {
   name: string;
   capabilities: McpUiHostCapabilities;
@@ -29,20 +31,6 @@ export type PanelBridgeOptions = {
   onMessage?: (params: unknown) => void;
 };
 
-/** Keep local file contents out of the development inspector. */
-function inspectToolArgs(args: Record<string, unknown>) {
-  return Array.isArray(args.attachments)
-    ? {
-        ...args,
-        attachments: args.attachments.map((item) =>
-          item?.source === "upload"
-            ? { ...item, data: "[file contents omitted]" }
-            : item,
-        ),
-      }
-    : args;
-}
-
 export function inspectToolCall(
   name: string,
   served: unknown,
@@ -53,12 +41,7 @@ export function inspectToolCall(
     name,
     served,
     arguments: inspectToolArgs(args),
-    result:
-      name === "app_get_attachment" ||
-      name === "app_get_visual" ||
-      name === "app_get_viewed_image"
-        ? "[file page omitted]"
-        : result,
+    result: inspectToolResult(name, result),
   };
 }
 

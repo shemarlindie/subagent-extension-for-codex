@@ -7,14 +7,14 @@ const startedAt = Date.now();
 const eventsByTask = Map.groupBy(previewEvents, (event) => event.task_id);
 
 /** One clock sample for all the live task, activity, chat and draft reads in a tool call. */
-export function livePreview() {
-  const elapsed = Date.now() - startedAt;
-  const live = liveConversationSnapshot(elapsed);
+export function livePreview(elapsed = Date.now() - startedAt, epoch?: number) {
+  const live = liveConversationSnapshot(elapsed, epoch);
 
   const taskFor = (task: Task): Task =>
     task.id === live.task.id
       ? {
           ...task,
+          created_at: live.task.created_at,
           status: live.task.status,
           turn: live.task.turn,
           run_started_at: live.task.run_started_at,

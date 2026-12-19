@@ -1,4 +1,7 @@
-import { projectKey } from "../../../core/shared/projects/project-key.ts";
+import {
+  MISSING_CHECKOUTS,
+  projectKey,
+} from "../../../core/shared/projects/project-key.ts";
 import type { GitState } from "../../../core/shared/tasks/model.ts";
 import { shellQuote } from "../../../core/shared/text.ts";
 import type { Snapshot } from "../../app/state/types.ts";
@@ -10,6 +13,16 @@ export function projectDisplayName(
   const pathName = project.repository.split(/[\\/]/).filter(Boolean).at(-1);
 
   return project.name || pathName || project.repository;
+}
+
+/** Folder trust requires an individual registration, even for a linked checkout. */
+export function registeredRepository(projects: Project[], repository: string) {
+  return projects.some(
+    (row) =>
+      !row.inherited &&
+      row.repository === repository &&
+      row.kind === "repository",
+  );
 }
 
 /** Presentation of canonical registry paths; the service still validates access. */
@@ -50,6 +63,8 @@ export function projectChoices({
 
 /** A checkout's custom name belongs only to its own registration. */
 export function projectGroupName(key: string, target?: Project) {
+  if (key === MISSING_CHECKOUTS) return "Missing checkouts";
+
   return projectDisplayName(
     target?.repository === key ? target : { repository: key },
   );

@@ -152,25 +152,30 @@ export class UnreadActions {
     });
   }
 
+  /** Whether the user marked this open task unread, so reading it keeps it unread. */
+  holds(taskId: string) {
+    return this.held === taskId;
+  }
+
   /** Ends a hold once the user moves through the held task's Chat or opens another task. */
   release(taskId: string) {
     if (this.held === taskId) this.held = undefined;
   }
 
   /** Marks a task read, clearing the open task's "New" divider. */
-  markRead(task: Task) {
-    return this.remember(task, () => this.read(task), {
+  markRead(task: Task, through?: number) {
+    return this.remember(task, () => this.read(task, through), {
       label: `Marked ${quote(task.title)} read`,
-      redo: () => this.read(task),
+      redo: () => this.read(task, through),
     });
   }
 
-  private async read(task: Task) {
+  private async read(task: Task, through?: number) {
     this.release(task.id);
     const previous = this.clearDivider([task.id]);
 
     try {
-      await this.mark(task, true);
+      await this.mark(task, true, through);
     } catch (error) {
       this.moveDivider(previous);
       throw error;

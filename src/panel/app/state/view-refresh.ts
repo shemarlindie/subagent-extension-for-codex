@@ -47,6 +47,10 @@ export class ViewRefresh {
 
   constructor(private context: ViewRefreshContext) {}
 
+  get starting() {
+    return this.refreshing && this.latest === undefined;
+  }
+
   /** The revision of the last view the panel didn't drop. */
   get revision() {
     return this.latest;

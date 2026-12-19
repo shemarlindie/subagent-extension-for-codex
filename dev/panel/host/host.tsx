@@ -1,11 +1,7 @@
-// Mock MCP Apps host for panel development. It embeds the panel the way Codex
-// does (panel-bridge.ts) and answers tool calls from fixtures or the running
-// service over MCP.
 import "./host.css";
 
 import type {
   AppBridge,
-  McpUiDisplayMode,
   McpUiHostCapabilities,
   McpUiHostContext,
 } from "@modelcontextprotocol/ext-apps/app-bridge";
@@ -28,36 +24,38 @@ import {
   ICONS,
   type IconName,
 } from "../../../src/panel/shared/components/icons/icons.tsx";
+import { CLAUDE_CODE, DEFAULT_THEME, DEFAULT_WIDTH } from "../presets.ts";
 import { PREVIEW_THREAD } from "../scenarios/fixtures.ts";
 import {
   previewPlanUsageStates,
   type PreviewPlanUsageState,
 } from "../scenarios/plan-usage.ts";
 import { previewTool } from "../scenarios/tools.ts";
+import { ClaudePreview } from "./claude-preview.tsx";
 import { FixtureCheck } from "./fixture-check.tsx";
 import {
   codexMeta,
+  delayFixtureRead,
   FIXTURE_SERVICE_TOOLS,
   fixtureCall,
   fixtureLaunchArgs,
+  fixtureOptions,
   fixtureProjectEdit,
   fixtureServiceCall,
   hasProjectEdits,
   HOST_SETTINGS_KEY,
   normalizeCwd,
-  parseManagedPolicies,
   parseStyles,
   settingsFrom,
   summarize,
-  threadLabel,
   threadsOf,
   urlSettings,
-  WIDTHS,
   type LogEntry,
   type ProjectEdits,
   type Settings,
   type Thread,
 } from "./host-helpers.ts";
+import { HostToolbar } from "./host-toolbar.tsx";
 import { ManagedPolicyField } from "./managed-policy-field.tsx";
 import { connectPanel, inspectToolCall } from "./panel-bridge.ts";
 
@@ -69,7 +67,7 @@ type DevHostWindow = Window & {
   __SUBAGENT_PLATFORM_DEV_BRIDGE_LOG__?: LogEntry[];
 };
 
-const inspectorTabs: { id: InspectorTab; label: string }[] = [
+const tabs: { id: InspectorTab; label: string }[] = [
   { id: "bridge-log", label: "Bridge log" },
   { id: "host-settings", label: "Host settings" },
   { id: "icon-catalog", label: "Icon catalog" },
@@ -77,39 +75,15 @@ const inspectorTabs: { id: InspectorTab; label: string }[] = [
 
 const iconNames = Object.keys(ICONS) as IconName[];
 
-const fixtureReadDelayMs = 1200;
-
 const parentApproval =
   new URLSearchParams(location.search).get("parent") === "1";
-
-// Keep mutations out of this list so the inspection toggle never delays writes.
-const fixtureReadTools = new Set([
-  "get_changed_file",
-  "get_panel_context",
-  "get_settings",
-  "app_get_about",
-  "app_get_attachment",
-  "app_get_visual",
-  "app_get_viewed_image",
-  "app_get_original_response",
-  "app_get_change_counts",
-  "app_get_change_list",
-  "app_get_file_change",
-  "app_get_turn_activity",
-  "app_list_commands",
-  "list_projects",
-  "app_list_tasks",
-  "list_workers",
-  "app_refresh_plan_usage",
-  "app_wait_for_updates",
-]);
 
 const defaults: Settings = {
   source: "fixtures",
   launch: "thread",
-  theme: "light",
+  theme: DEFAULT_THEME,
   displayMode: "inline",
-  width: "480",
+  width: DEFAULT_WIDTH,
   canSend: true,
   canShare: true,
   canDownload: true,
@@ -125,11 +99,29 @@ const defaults: Settings = {
   planUsage: "normal",
   successfulBudgetUpdates: false,
   slowAsyncReads: false,
+  taskList: "standard",
   addedProjects: [],
   removedProjects: [],
   projectNames: {},
   styles: "",
 };
+
+function updateLink(changes: Record<string, string>, clearView = false) {
+  const url = new URL(location.href);
+
+  if (clearView) {
+    for (const key of [...url.searchParams.keys()]) {
+      if (key.startsWith("dw_")) url.searchParams.delete(key);
+    }
+  }
+
+  for (const [name, value] of Object.entries(changes)) {
+    if (value) url.searchParams.set(name, value);
+    else url.searchParams.delete(name);
+  }
+
+  history.replaceState(history.state, "", url);
+}
 
 function loadSettings(): Settings {
   const linked = urlSettings(location.search);
@@ -172,7 +164,25 @@ const fixtureThreads = threadsOf(
 
 // The only export, so Fast Refresh can swap it in place. main.tsx mounts it.
 export function Host() {
+  const [claude, setClaude] = useState(
+    () => new URLSearchParams(location.search).get("surface") === CLAUDE_CODE,
+  );
+
   const [settings, setSettings] = useState(loadSettings);
+
+  const [task, setTask] = useState(() => {
+    const params = new URLSearchParams(location.search);
+
+    return claude ||
+      (settings.source === "fixtures" && params.get("launch") === "task")
+      ? (params.get("dw_task") ?? "")
+      : "";
+  });
+
+  const inspectorTabs = claude
+    ? tabs.filter((tab) => tab.id !== "icon-catalog")
+    : tabs;
+
   const [viewState] = useState(() => browserUiState());
 
   const [activeInspectorTab, setActiveInspectorTab] =
@@ -181,7 +191,7 @@ export function Host() {
   const [session, setSession] = useState(0);
   const [log, setLog] = useState<LogEntry[]>([]);
   const [height, setHeight] = useState(240);
-  const [bridge, setBridge] = useState<AppBridge>();
+  const bridge = useRef<AppBridge | undefined>(undefined);
   const [liveThreads, setLiveThreads] = useState<Thread[]>([]);
 
   // Read by the running session's tool calls, which a registration must not relaunch.
@@ -196,15 +206,19 @@ export function Host() {
   const update = (patch: Partial<Settings>) =>
     setSettings((current) => ({ ...current, ...patch }));
 
+  const applyEdits = (edits: ProjectEdits) => {
+    projectEdits.current = edits;
+    update(edits);
+  };
+
   // Clearing projects changes what the panel was launched with, so relaunch.
   const resetProjects = () => {
-    projectEdits.current = {
+    applyEdits({
       addedProjects: [],
       removedProjects: [],
       projectNames: {},
-    };
+    });
 
-    update(projectEdits.current);
     setSession((n) => n + 1);
   };
 
@@ -282,6 +296,10 @@ export function Host() {
   }, [log]);
 
   // Settings fixed at initialization; changing one starts a new panel session.
+  const currentSettings: Settings = claude
+    ? { ...settings, source: "fixtures" }
+    : settings;
+
   const {
     source,
     launch,
@@ -298,10 +316,13 @@ export function Host() {
     planUsage,
     successfulBudgetUpdates,
     slowAsyncReads,
-  } = settings;
+  } = currentSettings;
 
   const sessionKey = JSON.stringify([
     session,
+    claude,
+    task,
+    settings.taskList,
     source,
     launch,
     canSend,
@@ -400,24 +421,13 @@ export function Host() {
       } else {
         result = fixtureCall(name, args, {
           parentApproval,
-          autoRegisterChatProject: current.autoRegister,
-          claudeUnavailable: current.claudeUnavailable,
-          claudeSignInEnding: current.claudeSignInEnding,
-          managedPolicy: parseManagedPolicies(current.managedPolicy),
-          planUsage: current.planUsage,
-          successfulBudgetUpdates: current.successfulBudgetUpdates,
-          deferTaskList: current.slowAsyncReads,
-          longTaskList: current.taskList === "long",
+          ...fixtureOptions(current),
           ...projectEdits.current,
         });
       }
 
-      if (
-        source === "fixtures" &&
-        current.slowAsyncReads &&
-        fixtureReadTools.has(name)
-      ) {
-        await new Promise((resolve) => setTimeout(resolve, fixtureReadDelayMs));
+      if (source === "fixtures" && current.slowAsyncReads) {
+        await delayFixtureRead(name);
       }
 
       if (source === "fixtures" && !result.isError) {
@@ -427,10 +437,7 @@ export function Host() {
           result.structuredContent?.result,
         );
 
-        if (edits) {
-          projectEdits.current = edits;
-          update(edits);
-        }
+        if (edits) applyEdits(edits);
       }
 
       record(
@@ -449,20 +456,20 @@ export function Host() {
       // Codex renders the panel as the result of its launch tool.
       launch: () =>
         call(
-          launch === "global"
+          !task && launch === "global"
             ? "app_open_subagent_platform_global"
             : "open_subagent_platform",
-          source === "live" ? {} : fixtureLaunchArgs(current),
+          source === "live" ? {} : fixtureLaunchArgs(current, task),
         ),
       record,
       onDisplayMode: (mode) => update({ displayMode: mode }),
       onHeight: setHeight,
     });
 
-    setBridge(next);
+    bridge.current = next;
 
     return () => {
-      setBridge(undefined);
+      bridge.current = undefined;
       void next.close();
       void client?.then((connection) => connection.close());
     };
@@ -474,175 +481,68 @@ export function Host() {
   const { theme, displayMode, styles } = settings;
 
   useEffect(() => {
-    bridge?.setHostContext(hostContext(settings));
+    bridge.current?.setHostContext(hostContext(settings));
     // Only these settings are part of the host context.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bridge, theme, displayMode, styles]);
+  }, [theme, displayMode, styles]);
 
-  const inline = displayMode === "inline";
+  const changeSurface = (next: boolean) => {
+    const params = new URLSearchParams(location.search);
+    const selected = source === "fixtures" ? (params.get("dw_task") ?? "") : "";
+
+    updateLink(
+      {
+        surface: next ? CLAUDE_CODE : "",
+        ...(selected && {
+          data: "fixtures",
+          launch: "task",
+          display: "fullscreen",
+        }),
+      },
+      !selected,
+    );
+
+    if (selected) update({ source: "fixtures", displayMode: "fullscreen" });
+    setTask(selected);
+    setClaude(next);
+    setLog([]);
+
+    if (activeInspectorTab === "icon-catalog") {
+      setActiveInspectorTab("bridge-log");
+    }
+  };
+
+  const changeTask = (id: string, scope = launch) => {
+    updateLink(
+      {
+        dw_task: id,
+        launch: id ? "task" : scope,
+        ...(id && { display: "fullscreen", data: "fixtures" }),
+      },
+      true,
+    );
+
+    setTask(id);
+    update({ launch: scope, ...(id && { displayMode: "fullscreen" }) });
+  };
+
+  const inline = !claude && displayMode === "inline";
   const knownThreads = source === "live" ? liveThreads : fixtureThreads;
-
-  // Keep a typed-in Thread ID selectable even when it has no tasks yet.
-  const threadOptions = knownThreads.some((thread) => thread.id === threadId)
-    ? knownThreads
-    : [{ id: threadId, latest: "", tasks: 0 }, ...knownThreads];
 
   return (
     <div
       className={`host${settings.showInspector ? " inspector-open" : " inspector-closed"}`}
     >
-      <header className="toolbar">
-        <label>
-          Data
-          <select
-            value={source}
-            onChange={(e) =>
-              update({ source: e.target.value as Settings["source"] })
-            }
-          >
-            <option value="fixtures">Fixtures</option>
-            <option value="live">Live service</option>
-          </select>
-        </label>
-        <label>
-          Launch
-          <select
-            value={launch}
-            onChange={(e) =>
-              update({ launch: e.target.value as Settings["launch"] })
-            }
-          >
-            <option value="thread">Thread</option>
-            <option value="global">Global</option>
-          </select>
-        </label>
-        {launch === "thread" && (
-          <label>
-            Thread
-            <select
-              className="thread"
-              value={threadId}
-              onChange={(e) => update({ threadId: e.target.value })}
-            >
-              {threadOptions.map((thread) => (
-                <option key={thread.id} value={thread.id} title={thread.id}>
-                  {threadLabel(thread)}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <label>
-          Theme
-          <select
-            value={theme}
-            onChange={(e) =>
-              update({ theme: e.target.value as Settings["theme"] })
-            }
-          >
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
-          </select>
-        </label>
-        <label>
-          Display
-          <select
-            value={displayMode}
-            onChange={(e) =>
-              update({ displayMode: e.target.value as McpUiDisplayMode })
-            }
-          >
-            <option value="inline">Inline</option>
-            <option value="fullscreen">Fullscreen</option>
-          </select>
-        </label>
-        <label>
-          Width
-          <select
-            value={settings.width}
-            onChange={(e) => update({ width: e.target.value })}
-          >
-            {WIDTHS.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={canSend}
-            onChange={(e) => update({ canSend: e.target.checked })}
-          />
-          Send messages
-        </label>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={canShare}
-            onChange={(e) => update({ canShare: e.target.checked })}
-          />
-          Update context
-        </label>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={canDownload}
-            onChange={(e) => update({ canDownload: e.target.checked })}
-          />
-          File downloads
-        </label>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={canOpenFiles}
-            onChange={(e) => update({ canOpenFiles: e.target.checked })}
-          />
-          Open files
-        </label>
-        {source === "fixtures" && (
-          <label
-            className="check"
-            title="Simulates successful limit updates in preview fixtures."
-          >
-            <input
-              type="checkbox"
-              checked={successfulBudgetUpdates}
-              onChange={(e) =>
-                update({ successfulBudgetUpdates: e.target.checked })
-              }
-            />
-            Successful limit updates
-          </label>
-        )}
-        {source === "fixtures" && (
-          <label
-            className="check"
-            title="Delays fixture content reads by 1.2 seconds so loading placeholders can be inspected."
-          >
-            <input
-              type="checkbox"
-              checked={settings.slowAsyncReads}
-              onChange={(e) => update({ slowAsyncReads: e.target.checked })}
-            />
-            Slow async reads
-          </label>
-        )}
-        <button type="button" onClick={() => setSession((n) => n + 1)}>
-          Relaunch
-        </button>
-        <button
-          id="inspector-toggle"
-          type="button"
-          className={`inspector-toggle${settings.showInspector ? " active" : ""}`}
-          aria-expanded={settings.showInspector}
-          aria-controls="inspector-pane"
-          onClick={() => update({ showInspector: !settings.showInspector })}
-        >
-          Inspector
-        </button>
-      </header>
+      <HostToolbar
+        claude={claude}
+        onSurface={changeSurface}
+        task={task}
+        onTask={changeTask}
+        knownThreads={knownThreads}
+        settings={currentSettings}
+        update={update}
+        relaunch={() => setSession((n) => n + 1)}
+      />
       <main className="stage">
         <div
           className={`frame ${inline ? "inline" : "fullscreen"}`}
@@ -654,7 +554,17 @@ export function Host() {
             } as CSSProperties
           }
         >
-          <iframe ref={frame} key={sessionKey} title="Delegated Work" />
+          {claude ? (
+            <ClaudePreview
+              key={sessionKey}
+              settings={currentSettings}
+              task={task}
+              record={record}
+              onEdits={applyEdits}
+            />
+          ) : (
+            <iframe ref={frame} key={sessionKey} title="Delegated Work" />
+          )}
         </div>
       </main>
       <aside
@@ -733,28 +643,34 @@ export function Host() {
                 <input
                   key={`thread-${session}-${threadId}`}
                   defaultValue={threadId}
-                  disabled={launch === "global"}
+                  disabled={launch === "global" || Boolean(task)}
                   onBlur={(e) => update({ threadId: e.target.value.trim() })}
                 />
               </label>
-              <label>
-                Sandbox cwd
-                <input
-                  key={`cwd-${session}-${cwd}`}
-                  defaultValue={cwd}
-                  disabled={launch === "global"}
-                  placeholder="file:///path/to/repository"
-                  onBlur={(e) => update({ cwd: normalizeCwd(e.target.value) })}
-                />
-              </label>
-              <FixtureCheck
-                checked={autoRegister}
-                live={source === "live"}
-                liveTitle="The live service uses your own setting."
-                onChange={(checked) => update({ autoRegister: checked })}
-              >
-                Automatically add chat projects
-              </FixtureCheck>
+              {!claude && (
+                <>
+                  <label>
+                    Sandbox cwd
+                    <input
+                      key={`cwd-${session}-${cwd}`}
+                      defaultValue={cwd}
+                      disabled={launch === "global" || Boolean(task)}
+                      placeholder="file:///path/to/repository"
+                      onBlur={(e) =>
+                        update({ cwd: normalizeCwd(e.target.value) })
+                      }
+                    />
+                  </label>
+                  <FixtureCheck
+                    checked={autoRegister}
+                    live={source === "live"}
+                    liveTitle="The live service uses your own setting."
+                    onChange={(checked) => update({ autoRegister: checked })}
+                  >
+                    Automatically add chat projects
+                  </FixtureCheck>
+                </>
+              )}
               <FixtureCheck
                 checked={claudeUnavailable}
                 live={source === "live"}
@@ -821,19 +737,21 @@ export function Host() {
                   Reset projects
                 </button>
               </div>
-              <label>
-                Host style variable overrides (JSON)
-                <textarea
-                  rows={6}
-                  value={styles}
-                  placeholder='{"--color-background-primary": "#fff"}'
-                  onChange={(e) => update({ styles: e.target.value })}
-                />
-                <small>
-                  Leave blank to omit host style variables. Captured light and
-                  dark maps are available as development references.
-                </small>
-              </label>
+              {!claude && (
+                <label>
+                  Host style variable overrides (JSON)
+                  <textarea
+                    rows={6}
+                    value={styles}
+                    placeholder='{"--color-background-primary": "#fff"}'
+                    onChange={(e) => update({ styles: e.target.value })}
+                  />
+                  <small>
+                    Leave blank to omit host style variables. Captured light and
+                    dark maps are available as development references.
+                  </small>
+                </label>
+              )}
             </div>
           )}
           {activeInspectorTab === "icon-catalog" && (

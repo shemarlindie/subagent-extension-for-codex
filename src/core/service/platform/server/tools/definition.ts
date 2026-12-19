@@ -99,6 +99,9 @@ export interface ToolContext {
   c: Control;
   owner: string;
   authority: InputAuthority;
-  /** Adds the host's own tools to the user tools. */
-  host?: HostAdapter;
+  /** The requesting host, whose saved provider is the task default. */
+  host?: Pick<
+    HostAdapter,
+    "id" | "defaultProvider" | "planUsageProvider" | "sessionProject" | "tools"
+  >;
 }

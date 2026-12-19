@@ -1,6 +1,10 @@
 {
   "extends": "./tsconfig.panel.json",
   "exclude": [],
+  "files": [
+    "node_modules/.cache/claude-code.d.ts",
+    "plugins/claude-code/types.d.ts"
+  ],
   "include": [
     "tests",
     "src/**/*.test.ts",

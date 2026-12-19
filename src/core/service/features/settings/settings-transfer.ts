@@ -9,7 +9,7 @@ import {
 import { scalarText } from "../../../shared/text.ts";
 import { packageVersion } from "../../platform/service/runtime.ts";
 import { settingsUpdateOutputSchema } from "./settings-tool-schemas.ts";
-import { type Settings } from "./settings.ts";
+import { type Settings, type SettingsHost } from "./settings.ts";
 
 /**
  * Settings export and import. An export holds one owner's saved defaults with
@@ -43,11 +43,16 @@ const documentSchema = z.object({
   settings: z.looseObject({}),
 });
 
-export function exportSettings(settings: Settings, owner: string) {
+/** Exports the owner's settings, with the requesting host's task provider. */
+export function exportSettings(
+  settings: Settings,
+  owner: string,
+  host?: SettingsHost,
+) {
   const document = {
     format: SETTINGS_FORMAT,
     version: packageVersion,
-    settings: settings.values(owner),
+    settings: settings.values(owner, host),
   };
 
   return { document: JSON.stringify(document, null, 2) };
@@ -91,6 +96,7 @@ export function importSettings(
   settings: Settings,
   owner: string,
   input: unknown,
+  host?: SettingsHost,
 ) {
   const { document } = settingsTransferInputSchema.parse(input);
   const exported = parseDocument(document);
@@ -113,5 +119,5 @@ export function importSettings(
     throw new Error("No valid settings to import.");
   }
 
-  return { ...settings.update(owner, { set }, "user"), ignored };
+  return { ...settings.update(owner, { set }, "user", host), ignored };
 }

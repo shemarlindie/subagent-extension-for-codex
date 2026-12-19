@@ -3,11 +3,14 @@ import { z } from "zod";
 import { panelAttachmentsSchema } from "../../../../shared/attachments/model.ts";
 import { folderDecision } from "../../../../shared/projects/folder-trust.ts";
 import { budgetRaiseSchema } from "../../../../shared/tasks/model.ts";
-import { autoRegisterChatProject } from "../../../features/projects/chat-project.ts";
 import { FolderTrustRequired } from "../../../features/providers/folder-trust.ts";
 import { aboutInfo, openDataDirectory } from "../../service/about.ts";
 import { activityTools } from "./activity-tools.ts";
-import { sendMessage, type agentTools } from "./agent-tools.ts";
+import {
+  sendMessage,
+  startRepository,
+  type agentTools,
+} from "./agent-tools.ts";
 import { taskId, tool, type ToolContext } from "./definition.ts";
 import { panelTimingTool } from "./panel-timing-tool.ts";
 import { panelViewTools } from "./panel-view-tools.ts";
@@ -42,7 +45,7 @@ export function userTools(
       schema: z.strictObject({}),
       run: () => openDataDirectory(),
     }),
-    ...host?.tools(context),
+    ...host?.tools?.(context),
     ...projectTools(c, owner),
     app_start_task: tool({
       ...tools.start_task,
@@ -55,16 +58,25 @@ export function userTools(
       description:
         "User interface only: create a task with the user-selected native permission mode.",
       run: async (a, hostDirectory) => {
-        await autoRegisterChatProject(c, owner, hostDirectory, a.repository);
+        const repository = await startRepository(
+          context,
+          hostDirectory,
+          a.repository,
+        );
 
         const { folder_trust, ...input } = a;
 
         try {
           return await c.start(
             owner,
-            { ...input, conversation_id: input.conversation_id ?? undefined },
+            {
+              ...input,
+              repository,
+              conversation_id: input.conversation_id ?? undefined,
+            },
             "user",
             folder_trust,
+            host,
           );
         } catch (error) {
           if (error instanceof FolderTrustRequired) return error.prompt;
@@ -98,7 +110,7 @@ export function userTools(
         return { budget: task.budget, status: task.status };
       },
     }),
-    ...panelViewTools(c, owner),
+    ...panelViewTools(c, owner, host?.planUsageProvider),
     ...queueTools(c, owner),
     app_submit_input: tool({
       ...tools.submit_input,
@@ -119,9 +131,9 @@ export function userTools(
       ...tools.update_settings,
       description:
         "User interface only: save delegation defaults, including native permission mode and approval decision maker.",
-      run: (a) => c.settings.update(owner, a, "user"),
+      run: (a) => c.settings.update(owner, a, "user", host),
     }),
-    ...settingsTransferTools(c.settings, owner),
+    ...settingsTransferTools(context),
     ...activityTools(c, owner),
     app_record_timing: panelTimingTool(),
     ...taskLifecycleTools(c, owner),

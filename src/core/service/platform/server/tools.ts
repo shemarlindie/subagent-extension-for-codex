@@ -5,7 +5,11 @@ import type { HostAdapter, HostHints } from "../host/host-adapter.ts";
 import { taskPanelContext } from "../panel/panel-context.ts";
 import { observeTool } from "./tool-logging.ts";
 import { agentTools } from "./tools/agent-tools.ts";
-import type { AnyTool, ConversationHints } from "./tools/definition.ts";
+import type {
+  AnyTool,
+  ConversationHints,
+  ToolContext,
+} from "./tools/definition.ts";
 import { userTools } from "./tools/user-tools.ts";
 
 /** Optional host conversation correlation is a UI scope, never an access grant. */
@@ -40,12 +44,12 @@ export function withConversation(
     : args;
 }
 
-/** The task tools. With `host`, they include the host's own tools. */
+/** The task tools for a host, including any tools it supplies. */
 export function definitions(
   c: Control,
   owner: string,
   authority: InputAuthority = "parent",
-  host?: HostAdapter,
+  host?: ToolContext["host"],
 ): Record<string, AnyTool> {
   const context = { c, owner, authority, host };
   const agent = agentTools(context);
@@ -61,6 +65,8 @@ export function definitions(
 
 /** A task tool's MCP registration, shared by the HTTP and stdio servers. */
 export function toolRegistration(d: AnyTool, host: HostAdapter) {
+  const panel = d.panel ? host.panel : undefined;
+
   return {
     description: d.description,
     inputSchema: d.schema,
@@ -72,12 +78,12 @@ export function toolRegistration(d: AnyTool, host: HostAdapter) {
     },
     // Host metadata comes first, so it can't replace the core `ui` entry.
     _meta: {
-      ...(d.panel ? host.panel.taskToolMeta : {}),
+      ...panel?.taskToolMeta,
       ui: {
         visibility: d.userOnly
           ? (["app"] as const)
           : (["model", "app"] as const),
-        ...(d.panel ? { resourceUri: host.panel.uri } : {}),
+        ...(panel ? { resourceUri: panel.uri } : {}),
       },
     },
   };

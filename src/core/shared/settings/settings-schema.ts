@@ -3,7 +3,7 @@
  * authority. The service stores and validates these values, the settings
  * document reads labels from them, and agents read their JSON Schema.
  */
-import { z } from "zod";
+import * as z from "zod";
 
 import { providerDefinitions } from "../providers/registry.ts";
 import {

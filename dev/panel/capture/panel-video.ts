@@ -1,19 +1,18 @@
 // Opens the dev host's panel for scripted screenshots and MP4 recordings. See
 // docs/ui-verification.md#screenshots and #recordings.
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 
+import { waitForClaudePane } from "../../claude-code/capture/drawing.ts";
 import { HOST_SETTINGS_KEY } from "../host/host-helpers.ts";
+import { CLAUDE_CODE } from "../presets.ts";
 import {
   cropWithinViewport,
   rectangleBounds,
   watchBounds,
 } from "./capture-bounds.ts";
 import { devServer, withBrowser } from "./capture-browser.ts";
-import { withCleanup } from "./capture-cleanup.ts";
+import { withCleanup, withTempDir } from "./capture-cleanup.ts";
 import {
   applyPanelLayout,
   panelLayout,
@@ -67,9 +66,11 @@ type PanelSession = {
 };
 
 /** Stops waiting after `timeoutMs`, such as while a fixture streams. */
-function waitForPanelAnimations(panel: FrameLocator, timeoutMs?: number) {
+export function waitForPanelAnimations(root: Locator, timeoutMs?: number) {
   // Page arguments drop `undefined`, so `null` means no limit.
-  return panel.locator("body").evaluate(async (_body, timeoutMs) => {
+  return root.evaluate(async (element, timeoutMs) => {
+    const scope = element.shadowRoot ?? document;
+
     const deadline =
       timeoutMs === null ? undefined : performance.now() + timeoutMs;
 
@@ -81,7 +82,7 @@ function waitForPanelAnimations(panel: FrameLocator, timeoutMs?: number) {
       await new Promise(requestAnimationFrame);
       await new Promise(requestAnimationFrame);
 
-      ending = document
+      ending = scope
         .getAnimations()
         .filter(
           (animation) =>
@@ -147,33 +148,55 @@ async function recordPanel(
   }
 
   const selected = target ?? iframe;
-  const frames = await mkdtemp(join(tmpdir(), "panel-video-"));
 
-  await withCleanup(
-    async () => {
-      const capture = () => capturePngFrames(page, frames, actions, viewport);
-      let result: string;
-      let crop: CaptureRect;
+  await withTempDir("panel-video-", async (frames) => {
+    const capture = () => capturePngFrames(page, frames, actions, viewport);
+    let result: string;
+    let crop: CaptureRect;
 
-      if ("width" in selected) {
-        crop = cropWithinViewport(rectangleBounds(selected), viewport);
-        result = await capture();
-      } else {
-        const captured = await captureTarget(
-          selected,
-          target === undefined,
-          capture,
-        );
+    if ("width" in selected) {
+      crop = cropWithinViewport(rectangleBounds(selected), viewport);
+      result = await capture();
+    } else {
+      const captured = await captureTarget(
+        selected,
+        target === undefined,
+        capture,
+      );
 
-        result = captured.result;
-        crop = cropWithinViewport(captured.bounds, viewport);
-      }
+      result = captured.result;
+      crop = cropWithinViewport(captured.bounds, viewport);
+    }
 
-      await encodePanelMp4(frames, out, crop, output);
-      console.log(`${out} (${result})`);
-    },
-    () => rm(frames, { recursive: true, force: true }),
-  );
+    await encodePanelMp4(frames, out, crop, output);
+    console.log(`${out} (${result})`);
+  });
+}
+
+/** Leave time to see the initial and final states on every recording. */
+export async function playActions(
+  page: Page,
+  duration: number,
+  actions: (() => Promise<unknown>) | undefined,
+  start?: () => Promise<void>,
+) {
+  await page.waitForTimeout(500);
+  await start?.();
+  await Promise.all([actions?.(), page.waitForTimeout(duration)]);
+  await page.waitForTimeout(800);
+}
+
+/** The desktop shell loads before its CLI session draws the first pane. */
+export async function waitForPanel(page: Page, panel: FrameLocator) {
+  const params = new URL(page.url()).searchParams;
+
+  if (params.get("surface") !== CLAUDE_CODE) {
+    await panel.locator("body *").first().waitFor();
+
+    return;
+  }
+
+  await waitForClaudePane(page, panel, params);
 }
 
 /**
@@ -184,10 +207,14 @@ async function recordPanel(
 export async function withPanel(
   path: string,
   script: (session: PanelSession) => Promise<unknown>,
-  { host, ...setup }: PanelSetup & { host?: Record<string, unknown> } = {},
+  {
+    host,
+    root,
+    ...setup
+  }: PanelSetup & { host?: Record<string, unknown>; root?: string } = {},
 ) {
   const layout = panelLayout(setup);
-  const server = await devServer("/");
+  const server = await devServer("/", [], root);
 
   await withBrowser(server, async (browser) => {
     const page = await browser.newPage({
@@ -215,21 +242,37 @@ export async function withPanel(
       console.error(`Page error: ${error.message}`),
     );
 
+    // Track fixture reads for screenshots and server shutdown.
+    const reads = new Set<Promise<unknown>>();
+
+    page.on("request", (request) => {
+      if (request.url().startsWith(server.origin + "/fixture-service/")) {
+        const read = request.response().finally(() => reads.delete(read));
+        reads.add(read);
+      }
+    });
+
     const iframe = page.locator(".frame iframe");
     const panel = page.frameLocator(".frame iframe");
-    const waitForAnimations = () => waitForPanelAnimations(panel);
+
+    const waitForAnimations = async () => {
+      // A cold fixture service can return tab counts after the entry animation.
+      if (!host?.slowAsyncReads) await Promise.allSettled(reads);
+      await waitForPanelAnimations(panel.locator("body"));
+    };
+
     await page.goto(`${server.origin}${path}`);
     await applyPanelLayout(page, layout);
 
     // Fixtures render with the first frame. Wait for fonts and entry
     // animations, but not for a fixture that keeps streaming.
-    await panel.locator("body *").first().waitFor();
+    await waitForPanel(page, panel);
 
     await panel
       .locator("body")
       .evaluate(() => document.fonts.ready.then(() => undefined));
 
-    await waitForPanelAnimations(panel, 1000);
+    await waitForPanelAnimations(panel.locator("body"), 1000);
 
     const center = async (element: Locator) => {
       const box = await iframe.boundingBox();
@@ -254,23 +297,27 @@ export async function withPanel(
       return center(element);
     };
 
-    await script({
-      page,
-      panel,
-      center,
-      click: async (element) => {
-        const { x, y } = await pointAt(element);
-        await page.mouse.click(x, y);
-      },
-      hover: async (element) => {
-        const { x, y } = await pointAt(element);
-        await page.mouse.move(x, y);
-      },
-      waitForAnimations,
-      screenshot: (out, options = {}) =>
-        screenshotPanel(page, iframe, layout.scale, out, options),
-      record: (out, actions, options = {}) =>
-        recordPanel(page, iframe, out, actions, options),
-    });
+    await withCleanup(
+      () =>
+        script({
+          page,
+          panel,
+          center,
+          click: async (element) => {
+            const { x, y } = await pointAt(element);
+            await page.mouse.click(x, y);
+          },
+          hover: async (element) => {
+            const { x, y } = await pointAt(element);
+            await page.mouse.move(x, y);
+          },
+          waitForAnimations,
+          screenshot: (out, options = {}) =>
+            screenshotPanel(page, iframe, layout.scale, out, options),
+          record: (out, actions, options = {}) =>
+            recordPanel(page, iframe, out, actions, options),
+        }),
+      () => Promise.allSettled(reads),
+    );
   });
 }

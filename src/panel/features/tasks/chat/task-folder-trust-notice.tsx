@@ -13,6 +13,8 @@ import { CopyableCode } from "../../../shared/components/command-line/copyable-c
 import { Notice } from "../../../shared/components/notice/notice.tsx";
 import { errorMessage } from "../../../shared/utils/error-message.ts";
 import { FolderTrustStatus } from "../../projects/folder-trust-status.tsx";
+import { registeredRepository } from "../../projects/selectors.ts";
+import { TRUST_NOTICES } from "./notice-keys.ts";
 import { useDismissedNotices } from "./timeline/dismissed-notices.ts";
 
 interface TaskFolderTrustNoticeProps {
@@ -41,15 +43,10 @@ export function TaskFolderTrustNotice({
   const controller = useController();
 
   const registered = useSnapshot((state) =>
-    state.projects.some(
-      (row) =>
-        !row.inherited &&
-        row.repository === repository &&
-        row.kind === "repository",
-    ),
+    registeredRepository(state.projects, repository),
   );
 
-  const [dismissed, dismiss] = useDismissedNotices("dw_dismissed_folder_trust");
+  const [dismissed, dismiss] = useDismissedNotices(TRUST_NOTICES);
   const [busy, setBusy] = useState(false);
   const [review, setReview] = useState<Partial<TrustPrompt>>();
   const card = useRef<HTMLDivElement>(null);

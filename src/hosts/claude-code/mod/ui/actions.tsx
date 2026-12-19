@@ -1,0 +1,10 @@
+import type { RenderChildren } from "claude-code";
+
+import { Box } from "./elements.ts";
+
+/** The buttons that end a form or card, with the main one last. */
+export const Actions = ({ children }: { children?: RenderChildren }) => (
+  <Box gap="xs" flexWrap="wrap" alignItems="center" justifyContent="flex-end">
+    {children}
+  </Box>
+);

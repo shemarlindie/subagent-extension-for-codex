@@ -34,6 +34,8 @@ export type TransportEvents = {
 };
 
 export interface Transport {
+  /** Offers manual retry after automatic recovery fails. */
+  readonly manualReconnect?: boolean;
   embedded: boolean;
   connect(events: TransportEvents): Promise<void>;
   /** The chat to resolve until a scope arrives. Defaults to all chats. */

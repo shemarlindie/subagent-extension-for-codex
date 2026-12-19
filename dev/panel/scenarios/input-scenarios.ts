@@ -4,6 +4,7 @@ import {
   settingOptions,
   taskBase,
   timestamps,
+  worktree,
 } from "./scenario-context.ts";
 import { begin, lifecycle, Timeline } from "./timeline.ts";
 
@@ -172,6 +173,20 @@ const claudeMcpToolRequest = {
   input: { title: "Fixture", body: noteBody },
 } satisfies Task["pending_input"];
 
+// An edit Claude asks to make, shown as a diff.
+const editRequest = {
+  id: "preview-edit-permission-request",
+  tool: "Edit",
+  kind: "permission",
+  input: {
+    file_path: "/demo/app/src/session/refresh.ts",
+    old_string:
+      "export async function refresh(session: Session) {\n  const token = session.refreshToken;\n  return exchange(token);\n}",
+    new_string:
+      "export async function refresh(session: Session) {\n  const token = await session.currentRefreshToken();\n  return exchange(token);\n}",
+  },
+} satisfies Task["pending_input"];
+
 const claudeMcpTool = lifecycle(
   "preview-claude-mcp-tool",
   31,
@@ -267,6 +282,64 @@ export const inputTasks: Task[] = [
     waiting_reason: "waiting_for_permission",
     pending_input: claudeMcpToolRequest,
     ...timestamps(31, 1),
+  },
+  {
+    ...taskBase,
+    id: "preview-edit-permission",
+    title: "Use the rotated refresh token",
+    description: "Read the current refresh token when the session refreshes.",
+    worker_profile: "implementer",
+    provider_options: settingOptions(),
+    status: "waiting",
+    waiting_reason: "waiting_for_permission",
+    pending_input: editRequest,
+    ...timestamps(31, 2),
+  },
+  {
+    ...taskBase,
+    id: "preview-oversized-permission",
+    title: "Regenerate the session fixtures",
+    description: "Rewrite the recorded session fixtures from the new schema.",
+    worker_profile: "implementer",
+    provider_options: settingOptions(),
+    status: "waiting",
+    waiting_reason: "waiting_for_permission",
+    pending_input: {
+      id: "preview-oversized-request",
+      tool: "Write",
+      kind: "permission",
+      input: {
+        file_path: "/demo/fixtures/sessions.json",
+        content: '{"session":"expired"}\n'.repeat(20000),
+      },
+    },
+    ...timestamps(32, 1),
+  },
+  {
+    ...taskBase,
+    ...worktree("preview-folder-trust"),
+    id: "preview-folder-trust",
+    provider: "codex",
+    title: "Check the session-state diff",
+    description: "Compare the session-state change against the last release.",
+    worker_profile: "implementer",
+    provider_options: {
+      codex: { permission_profile: "ask", approval_decider: "user" },
+    },
+    status: "waiting",
+    waiting_reason: "waiting_for_permission",
+    // Codex hasn't been told whether to trust the task's worktree yet.
+    folder_trust_pending: true,
+    pending_input: {
+      id: "preview-folder-trust-request",
+      tool: "Bash",
+      kind: "permission",
+      input: {
+        command: "git diff --stat HEAD~3 -- src/session",
+        description: "Check the session-state change in the isolated worktree.",
+      },
+    },
+    ...timestamps(33, 1),
   },
 ];
 

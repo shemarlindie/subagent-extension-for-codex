@@ -17,6 +17,7 @@ import type {
   PanelTask,
   TaskSummary,
 } from "../../../shared/tasks/task-list.ts";
+import type { TaskPreviews } from "../../../shared/tasks/task-previews.ts";
 import type { Provider, RunContext } from "../../features/providers/types.ts";
 import { pendingInput } from "../../features/tasks/runtime/control-test-harness.ts";
 import { Control } from "../../features/tasks/runtime/control.ts";
@@ -788,6 +789,7 @@ test("an update wait returns the panel view as of its revision, except for draft
   type Update = {
     revision: string;
     draft?: unknown;
+    previews?: TaskPreviews;
     view?: {
       built_at: number;
       json_bytes: number;
@@ -822,7 +824,18 @@ test("an update wait returns the panel view as of its revision, except for draft
     };
 
     // Without after, it returns at once.
-    const first = await wait({ view: parts });
+    const first = await wait({
+      view: parts,
+      previews: { conversation_id: "chat" },
+    });
+
+    assert.ok(first.previews);
+
+    const previews = {
+      conversation_id: "chat",
+      hash: first.previews.hash,
+    };
+
     assert.equal(first.revision, store.revision("alice"));
     assert.ok(first.view);
     const { built_at: builtAt, json_bytes: jsonBytes, ...view } = first.view;
@@ -849,15 +862,18 @@ test("an update wait returns the panel view as of its revision, except for draft
     // A wait that runs out returns the view.
     const quiet = await wait({
       after: first.revision,
+      previews,
       view: parts,
       wait_ms: 20,
     });
 
     assert.ok(quiet.view);
+    assert.equal(quiet.previews, undefined);
 
     // Draft growth alone returns the draft without the view.
     const growing = wait({
       after: first.revision,
+      previews,
       draft: { task_id: t.id, message_id: "msg_live", after_length: 5 },
       view: parts,
       wait_ms: 5000,
@@ -874,6 +890,7 @@ test("an update wait returns the panel view as of its revision, except for draft
     // A change returns the view as of the new revision.
     const changing = wait({
       after: first.revision,
+      previews,
       view: parts,
       wait_ms: 5000,
     });
@@ -883,9 +900,15 @@ test("an update wait returns the panel view as of its revision, except for draft
     assert.equal(changed.revision, store.revision("alice"));
     assert.equal(changed.view?.list.tasks[0]?.title, "Renamed");
 
+    assert.equal(changed.previews?.tasks[0]?.title, "Renamed");
+
     // Saving settings changes the revision, and the view has the new ones.
     const saving = wait({
       after: changed.revision,
+      previews: {
+        conversation_id: "chat",
+        hash: changed.previews.hash,
+      },
       view: parts,
       wait_ms: 5000,
     });
@@ -896,6 +919,7 @@ test("an update wait returns the panel view as of its revision, except for draft
 
     const saved = await saving;
     assert.notEqual(saved.revision, changed.revision);
+    assert.equal(saved.previews, undefined);
 
     assert.deepEqual(saved.view?.settings, {
       ...panelSettingsDefaults,

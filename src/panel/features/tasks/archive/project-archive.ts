@@ -61,13 +61,13 @@ export function projectArchive(
 
   return [
     {
-      id: "archive-completed",
+      id: "archive-completed" as const,
       label: "Archive completed",
       disabled: !completed(listed).length && !unloaded,
       run: () => archive(completed),
     },
     {
-      id: "archive-all",
+      id: "archive-all" as const,
       label: "Archive all",
       disabled: !listed.length && !unloaded,
       run: () => archive((tasks) => tasks),

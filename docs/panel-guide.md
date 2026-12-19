@@ -1,6 +1,8 @@
 # Delegated Work panel
 
 Use this guide to operate Delegated Work or check its user-visible behavior.
+This guide uses Codex labels and controls. See
+[Claude Code](host-capabilities.md#claude-code) for differences in the pane.
 
 - [Panel architecture](panel-architecture.md) covers implementation, including
   [loading and pending UI](panel-architecture.md#loading-and-pending-ui).
@@ -317,17 +319,13 @@ Expand a child to read its tools, messages and result. Finished, failed and
 interrupted children move into history. If the parent turn ends without a
 recorded outcome for a child, its card shows **Outcome not reported**.
 
-[Attachments](mcp-reference.md#attachments) on the request or a follow-up show
-as chips under it, with a summary on hover or focus. Chips that don't fit fold
-behind **+N more**, and a chip opens its attachment in Codex's viewer, or the
-panel's file viewer in
-[hosts that can't open files](host-capabilities.md#opening-files).
-
 In **New task**, **Advanced task** or a follow-up, choose **Attach files**, drop
-files onto the message, or paste a copied file or screenshot. You can attach any
-file, up to 20 per message and 50 MiB in total. In a composer, select a chip to
-open its file before sending. The panel's own viewer previews text and images
-only. Workers open other files with their own tools.
+files onto the message or paste a file or screenshot. A message takes
+[up to 20 files](mcp-reference.md#attachments) totaling 50 MiB. Select a chip to
+preview text and images before sending. After sending, hover or focus a chip for
+its summary, or select it to open the file in
+[the available viewer](host-capabilities.md#opening-files). Extra chips fold
+behind **+N more**.
 
 Your messages and the parent agent's offer **Copy message** and the time sent.
 Actions appear on hover or keyboard focus, and stay visible on touch devices.

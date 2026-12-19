@@ -5,6 +5,7 @@ import {
   pinnedPlan,
   planProgress,
 } from "../../../../core/shared/tasks/plan.ts";
+import { rowStatus } from "../../../../core/shared/tasks/task-status.ts";
 import { labelFromKey } from "../../../../core/shared/text.ts";
 import { useController } from "../../../app/state/controller-context.tsx";
 import type { Task } from "../../../app/state/types.ts";
@@ -15,14 +16,14 @@ import { reducedMotion } from "../../../shared/components/motion/motion-utils.ts
 import { Presence } from "../../../shared/components/motion/presence.tsx";
 import { CheckoutLabel } from "../../projects/checkout-label.tsx";
 import { checkoutLabel } from "../../projects/selectors.ts";
-import { composerMode } from "../chat/chat-model.ts";
+import { openAsk } from "../chat/chat-model.ts";
 import { isPinned } from "../pins/pin-order.ts";
 import { UnreadDot } from "../unread/unread-dot.tsx";
 import { TaskStatusIcon } from "./task-status-icon.tsx";
-import { rowStatus, statusTone } from "./task-status.ts";
+import { statusTone } from "./task-status.ts";
 import type { RowReorder } from "./use-pinned-reorder.ts";
 import type { TaskRowClick } from "./use-task-selection.ts";
-import { WorkerProfileIcon } from "./worker-profile-icon.tsx";
+import { taskWorkerIconName } from "./worker-profile-icons.ts";
 
 interface TaskRowProps {
   task: Task;
@@ -223,8 +224,9 @@ function TaskRowContent({ task, project }: TaskRowContentProps) {
         </span>
       </span>
       <span className="row-worker" title={worker}>
-        <WorkerProfileIcon
-          profile={task.worker_profile}
+        <Icon
+          name={taskWorkerIconName(task.worker_profile)}
+          size={10}
           className="row-worker-icon"
         />
         <span className="visually-hidden">{worker}</span>
@@ -255,12 +257,7 @@ function TaskRowContent({ task, project }: TaskRowContentProps) {
  * eases in and out so the row's height changes smoothly.
  */
 function TaskRowAsk({ task }: Pick<TaskRowProps, "task">) {
-  const { reply } = task;
-
-  const ask =
-    reply?.turn === task.turn && composerMode(task) === "idle"
-      ? reply.ask
-      : undefined;
+  const ask = openAsk(task);
 
   return (
     <Presence show={Boolean(ask)} as="span">

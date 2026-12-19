@@ -15,7 +15,7 @@ import type {
 import { Button } from "../../../shared/components/button/button.tsx";
 import { Icon } from "../../../shared/components/icons/icons.tsx";
 import { Presence } from "../../../shared/components/motion/presence.tsx";
-import { questionAnswers } from "./question-answers.ts";
+import { emptyAnswers, questionAnswers } from "./question-answers.ts";
 import { cardPosition, MAX_PEEK, QuestionCard } from "./question-card.tsx";
 
 function submitLabel(busy: boolean, sending: boolean) {
@@ -45,15 +45,7 @@ export function QuestionForm({ task, request: pending }: QuestionFormProps) {
 
   const { register, control, setValue, getValues, handleSubmit } =
     useForm<Answers>({
-      defaultValues: draft?.values ?? {
-        answers: Object.fromEntries(
-          questions.map((question, index) => [
-            index,
-            question.multiSelect ? [] : "",
-          ]),
-        ),
-        custom: {},
-      },
+      defaultValues: draft?.values ?? emptyAnswers(questions),
     });
 
   const [active, setActive] = useState(draft?.active ?? 0);

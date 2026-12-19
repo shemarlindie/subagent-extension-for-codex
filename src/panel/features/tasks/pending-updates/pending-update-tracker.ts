@@ -18,7 +18,7 @@ export type PendingState = Pick<
   (typeof PENDING_UPDATE_FIELDS)[number]
 >;
 
-/** The worker updates Codex hasn't seen in the panel's conversation. */
+/** The worker updates the parent hasn't seen in the panel's conversation. */
 export function pendingUpdates(state: PendingState) {
   const read = state.pendingUpdates;
 
@@ -26,7 +26,7 @@ export function pendingUpdates(state: PendingState) {
 }
 
 /**
- * Shows and marks the worker updates Codex hasn't seen in the panel's chat.
+ * Shows and marks the worker updates the parent hasn't seen in the panel's chat.
  * They arrive only with views, so revisions keep them in order.
  */
 export class PendingUpdateTracker {

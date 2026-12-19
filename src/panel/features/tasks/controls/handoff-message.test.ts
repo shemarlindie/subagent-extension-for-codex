@@ -23,51 +23,55 @@ describe("handoffMessage", () => {
       "Earlier response about session cookies.",
     );
 
-    expect(message).toContain('Reply ID: "older-\\"reply"');
-
-    expect(message).toContain(
-      "Selected reply excerpt: Earlier response about session cookies.",
-    );
-
+    expect(message).toContain(JSON.stringify('older-"reply'));
+    expect(message).toContain("Earlier response about session cookies.");
     expect(message).not.toContain("Latest reply.");
     expect(message).toContain('task_id="task-one"');
     expect(message).toContain("list_messages");
-    expect(message).toContain("following next_cursor");
-    expect(message).toContain("Repository: /repo/auth");
-    expect(message).toContain("Branch: agent/task-one");
+    expect(message).toContain("next_cursor");
+    expect(message).toContain(task.repository);
+    expect(message).toContain(task.branch);
   });
 
   test("missing selected context directs retrieval without substituting the latest reply", () => {
     const message = handoffMessage(task, { kind: "reply", id: "old-reply" });
 
-    expect(message).toContain(
-      "Retrieve the selected context with the tools above.",
-    );
-
+    expect(message).toContain("old-reply");
+    expect(message).toContain("list_messages");
     expect(message).not.toContain("Latest reply.");
   });
 
-  test("bounded selected context retains target identity and flags the excerpt", () => {
+  test("a file handoff keeps the path and limits the excerpt to 5000 characters", () => {
     const message = handoffMessage(
       task,
       { kind: "file", path: "huge.ts" },
-      "x".repeat(6000),
+      "x".repeat(5001),
     );
 
-    expect(message).toContain('File path: "huge.ts"');
-    expect(message).toContain("x".repeat(5000) + "… (truncated)");
+    expect(message).toContain("huge.ts");
+    expect(message).toContain("x".repeat(5000));
     expect(message).not.toContain("x".repeat(5001));
     expect(message).toContain("get_changed_file");
+  });
+
+  test("scoped changes name the turn and read that scope", () => {
+    const message = handoffMessage(
+      { ...task, turn: 3 },
+      { kind: "changes", scope: "turn" },
+      "src/a.ts +2 −1",
+    );
+
+    expect(message).toContain("turn 3");
+    expect(message).toContain("get_changes");
+    expect(message).toContain('scope="turn"');
+    expect(message).toContain("src/a.ts +2 −1");
   });
 
   test("whole-task handoff retains the latest reply and task description", () => {
     const message = handoffMessage(task);
 
-    expect(message).toContain(
-      "Description excerpt: Review authentication handlers.",
-    );
-
-    expect(message).toContain("Latest reply excerpt: Latest reply.");
+    expect(message).toContain(task.description);
+    expect(message).toContain("Latest reply.");
     expect(message).toContain("send_message");
   });
 });

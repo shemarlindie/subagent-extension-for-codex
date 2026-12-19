@@ -2,6 +2,7 @@ import type { PlanUsage } from "../../../core/shared/providers/plan-usage.ts";
 import type { PanelSettings } from "../../../core/shared/settings/settings-schema.ts";
 import type { ActivityPage } from "../../../core/shared/tasks/activity/activity-tail.ts";
 import type { PendingTaskUpdates } from "../../../core/shared/tasks/conversation/parent-updates.ts";
+import type { TaskPreviews } from "../../../core/shared/tasks/task-previews.ts";
 import type { ChatRead } from "../../features/tasks/chat/chat-state.ts";
 import type { DraftRead } from "../../features/tasks/chat/drafts/draft-follower.ts";
 import { detailReads } from "../../features/tasks/task-detail-loader.ts";
@@ -57,6 +58,7 @@ export function viewSettings(view: PanelView) {
 export type UpdateRead = {
   revision: string;
   view?: PanelView;
+  previews?: TaskPreviews;
 } & Partial<DraftRead>;
 
 /**
