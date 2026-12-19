@@ -26,14 +26,10 @@ export function needsFolderTrust(task: Task) {
   );
 }
 
-type FolderTrustCardProps = {
-  task: Task;
-  /** Shows the card's own heading. Under a tab, the tab names the card. */
-  titled: boolean;
-};
+type FolderTrustCardProps = { task: Task };
 
 /** Offers to trust an undecided folder from the task that needs it. */
-export function FolderTrustCard({ task, titled }: FolderTrustCardProps) {
+export function FolderTrustCard({ task }: FolderTrustCardProps) {
   const { controller, local } = view();
   const key = `trust:${task.id}`;
   const error = local.get<string>(key);
@@ -48,7 +44,7 @@ export function FolderTrustCard({ task, titled }: FolderTrustCardProps) {
   };
 
   return (
-    <ActionCard {...(titled && { title: "Trust this folder in Codex?" })}>
+    <ActionCard title="Trust this folder in Codex?">
       <Text wrap="truncate-middle">{task.repository}</Text>
       <Help>{folderTrustHelp}</Help>
       {error && <Failure>{error}</Failure>}

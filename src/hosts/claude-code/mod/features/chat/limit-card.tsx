@@ -89,17 +89,15 @@ function Limit({ task, kind, allowed }: LimitProps) {
 type LimitCardProps = {
   task: Task;
   spent: SpentBudget;
-  /** Shows the card's own heading. Under a tab, the tab names the card. */
-  titled: boolean;
 };
 
 /**
  * The limits a task reached, with controls to raise them. Only the user can
  * raise a limit. Claude Code then continues the task.
  */
-export function LimitCard({ task, spent, titled }: LimitCardProps) {
+export function LimitCard({ task, spent }: LimitCardProps) {
   const { cost, runtime } = spent;
-  const detail = limitDetail(spent) ?? undefined;
+  const detail = limitDetail(spent);
 
   const used = [
     cost && `${formatCost(cost.used)} of ${formatCost(cost.allowed)}`,
@@ -108,12 +106,8 @@ export function LimitCard({ task, spent, titled }: LimitCardProps) {
   ].filter(Boolean);
 
   return (
-    <ActionCard
-      blocking
-      {...(titled ? { title: limitTitle(spent) } : { lead: detail })}
-      detail={used.join(" · ")}
-    >
-      {titled && detail && <Text>{detail}</Text>}
+    <ActionCard blocking title={limitTitle(spent)} detail={used.join(" · ")}>
+      {detail && <Text>{detail}</Text>}
       {cost && <Limit task={task} kind="cost" allowed={cost.allowed} />}
       {runtime && (
         <Limit task={task} kind="runtime" allowed={runtime.allowedMinutes} />

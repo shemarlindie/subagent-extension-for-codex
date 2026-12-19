@@ -27,12 +27,10 @@ type Request = NonNullable<Task["pending_input"]>;
 type RequestProps = {
   task: Task;
   request: Request;
-  /** Shows the card's own heading. Under a tab, the tab names the card. */
-  titled: boolean;
 };
 
 /** What the worker wants to run, with the choice to allow it. */
-function PermissionRequest({ task, request, titled }: RequestProps) {
+function PermissionRequest({ task, request }: RequestProps) {
   const { controller, host, local, state } = view();
   const presentation = inputPresentation(request);
   const { description, ...fields } = presentation.input ?? request.input;
@@ -91,23 +89,14 @@ function PermissionRequest({ task, request, titled }: RequestProps) {
     />
   );
 
-  // Under a tab, the worker's own description leads the card.
-  const lead =
-    !titled && typeof description === "string" ? description : undefined;
-
   const form = completeForm(() => (
-    <ActionCard
-      blocking
-      title={titled ? "Permission request" : undefined}
-      lead={lead}
-      detail={request.tool}
-    >
+    <ActionCard blocking title="Permission request" detail={request.tool}>
       {request.presentation?.description &&
         request.presentation.description !== request.input.description && (
           <Text>{presentation.description}</Text>
         )}
       {presentation.formMessage && <Text>{presentation.formMessage}</Text>}
-      {typeof description === "string" && !lead && <Text>{description}</Text>}
+      {typeof description === "string" && <Text>{description}</Text>}
       {hasFields ? (
         <ValueView value={fields} />
       ) : (
@@ -137,7 +126,7 @@ function PermissionRequest({ task, request, titled }: RequestProps) {
     <ActionCard
       blocking
       warning
-      {...(titled ? { title: TOO_LARGE.heading } : { lead: TOO_LARGE.heading })}
+      title={TOO_LARGE.heading}
       detail={request.tool}
     >
       {file.loading && <Loading />}
@@ -157,29 +146,27 @@ function PermissionRequest({ task, request, titled }: RequestProps) {
 }
 
 /** The questions the worker asked, in a card. */
-function QuestionCard({ task, request, titled }: RequestProps) {
+function QuestionCard({ task, request }: RequestProps) {
   const count = pendingQuestions(task).length;
 
   return (
     <ActionCard
       blocking
-      {...(titled && {
-        title: "Input needed",
-        detail: `${count} question${count === 1 ? "" : "s"}`,
-      })}
+      title="Input needed"
+      detail={`${count} question${count === 1 ? "" : "s"}`}
     >
       <QuestionForm task={task} request={request} />
     </ActionCard>
   );
 }
 
-type RequestCardProps = { task: Task; titled: boolean };
+type RequestCardProps = { task: Task };
 
 /**
  * The pending request in full, so the user decides without leaving the desk.
  * Never offer approval or submission with an incomplete drawing.
  */
-export function RequestCard({ task, titled }: RequestCardProps) {
+export function RequestCard({ task }: RequestCardProps) {
   const request = task.pending_input;
   if (!request) return null;
   // Updates to other tasks leave the card and its drafts alone.
@@ -196,9 +183,7 @@ export function RequestCard({ task, titled }: RequestCardProps) {
 
   const Form = request.kind === "question" ? QuestionCard : PermissionRequest;
 
-  const form = completeForm(() => (
-    <Form task={task} request={request} titled={titled} />
-  ));
+  const form = completeForm(() => <Form task={task} request={request} />);
 
   if (form !== undefined) return form;
 

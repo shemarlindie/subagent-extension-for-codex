@@ -14,7 +14,7 @@ export function captureScenes(global: boolean) {
     ],
     // Desk states, each on its own fixture task (sceneTask).
     running: [{ wait: "plan", absent: "Loading messages…" }],
-    permission: [{ wait: "needs-you-trust", absent: "Loading messages…" }],
+    permission: [{ wait: "trust-folder", absent: "Loading messages…" }],
     oversized: [
       {
         wait: "permission:preview-oversized-request-allow",
