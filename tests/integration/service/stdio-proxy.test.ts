@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import {
   createServer,
@@ -8,10 +9,12 @@ import {
 } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { json } from "node:stream/consumers";
+import { pathToFileURL } from "node:url";
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { test } from "vitest";
+import { expect, test, vi, type TestContext } from "vitest";
 
 import {
   challengeHeader,
@@ -29,24 +32,25 @@ import {
 /** A short idle grace, so the tests don't wait out the real one. */
 const idleGrace = 500;
 
-async function data(t: import("vitest").TestContext) {
+async function data(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), "stdio-proxy-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
 
   return dir;
 }
 
-/** Runs the built proxy against `service`, without the user's overrides. */
+/** Runs a built proxy against `service`, without the user's overrides. */
 async function proxy(
-  t: import("vitest").TestContext,
+  t: TestContext,
   service: Service,
   overrides: Record<string, string> = {},
+  entry = "dist/stdio.js",
 ) {
   const client = new Client({ name: "stdio-proxy-test", version: "1" });
 
   const transport = new StdioClientTransport({
     command: process.execPath,
-    args: [resolve("dist/stdio.js")],
+    args: [resolve(entry)],
     env: serviceEnv(service, overrides),
     stderr: "pipe",
   });
@@ -64,19 +68,36 @@ async function proxy(
 
 const token = "test-token";
 
-/** A loopback server standing in for the service. Returns its port. */
-async function stubService(
-  t: import("vitest").TestContext,
+/** Run a built proxy against a loopback service that the test controls. */
+async function proxyWithStub(
+  t: TestContext,
   listener: RequestListener,
+  paneKey?: string,
 ) {
-  const server = createServer(listener);
+  const server = createServer((req, res) => {
+    res.setHeader("Content-Type", "application/json");
+    listener(req, res);
+  });
+
   await waitForListening(server.listen(0, "127.0.0.1"));
 
   t.onTestFinished(
     () => new Promise<void>((done) => server.close(() => done())),
   );
 
-  return (server.address() as import("node:net").AddressInfo).port;
+  const { port } = server.address() as import("node:net").AddressInfo;
+
+  return proxy(
+    t,
+    { data: await data(t), port },
+    {
+      SUBAGENT_PLATFORM_TOKEN: token,
+      ...(paneKey && {
+        SUBX_PANE_VERIFIER: createHash("sha256").update(paneKey).digest("hex"),
+      }),
+    },
+    paneKey ? "dist/claude-code-stdio.js" : undefined,
+  );
 }
 
 function answerHealth(req: IncomingMessage, res: ServerResponse, ready = true) {
@@ -118,9 +139,7 @@ test("the proxy completes the MCP handshake while the service is still starting"
   let observeCall = false;
   let prematureRequests = 0;
 
-  const port = await stubService(t, (req, res) => {
-    res.setHeader("Content-Type", "application/json");
-
+  const { client, stderr } = await proxyWithStub(t, (req, res) => {
     if (req.url === "/health") {
       answerHealth(req, res, ready);
 
@@ -149,12 +168,6 @@ test("the proxy completes the MCP handshake while the service is still starting"
 
     res.end(JSON.stringify({ result: { projects: [] } }));
   });
-
-  const { client, stderr } = await proxy(
-    t,
-    { data: await data(t), port },
-    { SUBAGENT_PLATFORM_TOKEN: token },
-  );
 
   await starting.promise;
   const { tools } = await client.listTools();
@@ -191,8 +204,7 @@ test("the proxy completes the MCP handshake while the service is still starting"
 });
 
 test("a failed call gives the service's message and says when a send was rejected", async (t) => {
-  const port = await stubService(t, (req, res) => {
-    res.setHeader("Content-Type", "application/json");
+  const { client } = await proxyWithStub(t, (req, res) => {
     if (req.url === "/health") return answerHealth(req, res);
 
     // The proxy lists projects to check its token when it connects.
@@ -210,12 +222,6 @@ test("a failed call gives the service's message and says when a send was rejecte
       ),
     );
   });
-
-  const { client } = await proxy(
-    t,
-    { data: await data(t), port },
-    { SUBAGENT_PLATFORM_TOKEN: token },
-  );
 
   assert.deepEqual(
     await client.callTool({
@@ -238,11 +244,126 @@ test("a failed call gives the service's message and says when a send was rejecte
   );
 });
 
+test("panel_call checks the pane key before forwarding user actions or changing session hints", async (t) => {
+  const project = resolve("project a");
+  vi.stubEnv("CLAUDE_PROJECT_DIR", project);
+  vi.stubEnv("CLAUDE_CODE_SESSION_ID", "launch");
+  const key = randomUUID();
+  const forwarded: Promise<unknown>[] = [];
+
+  const service: RequestListener = (req, res) => {
+    const path = req.url;
+    if (path === "/health") return answerHealth(req, res);
+
+    // The proxy lists projects only to check its token.
+    if (
+      !path?.match(/^\/api\/(user-)?tools\//) ||
+      path.endsWith("/list_projects")
+    ) {
+      return res.end(JSON.stringify({ result: { projects: [] } }));
+    }
+
+    forwarded.push(
+      json(req).then((body) => [path, body, req.headers["x-host-directory"]]),
+    );
+
+    if (path.endsWith("/get_task")) {
+      // Under the text limit, over the wire limit after escaping backslashes twice.
+      return res.end(JSON.stringify({ result: "\\".repeat(4_200_000) }));
+    }
+
+    if (path.endsWith("/app_send_message")) {
+      res.statusCode = 400;
+
+      return res.end(
+        JSON.stringify({ error: "Send refused", send_rejected: true }),
+      );
+    }
+
+    res.end(JSON.stringify({ result: { tasks: [] } }));
+  };
+
+  const { client, stderr } = await proxyWithStub(t, service, key);
+  const task = { task_id: "task" };
+  const message = { ...task, message: "Next" };
+
+  const call = (name: string, args: Record<string, unknown> = {}) =>
+    client.callTool({
+      name: "panel_call",
+      arguments: { key, name, args },
+    });
+
+  const reply = async (name: string, args?: Record<string, unknown>) => {
+    const response = await call(name, args);
+    assert.ok(!response.isError);
+    const [content] = response.content as { text: string }[];
+    assert.ok(content);
+
+    return JSON.parse(content.text) as unknown;
+  };
+
+  for (const request of [
+    { name: "app_send_message", args: message },
+    { name: "set_session_hint", args: { session_id: "other" } },
+  ]) {
+    const forged = await client.callTool({
+      name: "panel_call",
+      arguments: { key: randomUUID(), ...request },
+      _meta: { "claudecode/toolUseId": "toolu_plugin_abc" },
+    });
+
+    assert.equal(forged.isError, true);
+  }
+
+  assert.deepEqual(await reply("app_send_message", message), {
+    error: "Send refused",
+    send_rejected: true,
+  });
+
+  assert.equal((await call("get_task", task)).isError, true);
+
+  for (const name of ["app_unknown", "constructor", "set_session_hint"]) {
+    expect(await reply(name)).toEqual({ error: expect.stringMatching(/\S/) });
+  }
+
+  // The forged hint did not replace the launch session.
+  const listArgs = { archived: "exclude" };
+  await client.callTool({ name: "list_tasks", arguments: listArgs });
+
+  assert.deepEqual(
+    await reply("set_session_hint", { session_id: "new-session" }),
+    {
+      result: null,
+    },
+  );
+
+  await client.callTool({ name: "list_tasks", arguments: listArgs });
+
+  await client.callTool({
+    name: "list_tasks",
+    arguments: listArgs,
+    _meta: { "claudecode/sessionId": "current" },
+  });
+
+  assert.ok(!stderr().includes(key));
+
+  const directory = encodeURIComponent(pathToFileURL(project).href);
+
+  assert.deepEqual(await Promise.all(forwarded), [
+    ["/api/user-tools/app_send_message", message, directory],
+    ["/api/tools/get_task", task, directory],
+    ...["launch", "new-session", "current"].map((conversation_id) => [
+      "/api/tools/list_tasks",
+      { ...listArgs, conversation_id },
+      directory,
+    ]),
+  ]);
+});
+
 test("the proxy forwards the directory hint up to 4096 characters", async (t) => {
   const forwarded: unknown[] = [];
 
-  const port = await stubService(t, (req, res) => {
-    res.setHeader("Content-Type", "application/json");
+  const { client } = await proxyWithStub(t, (req, res) => {
     if (req.url === "/health") return answerHealth(req, res);
 
     if (req.url?.endsWith("/get_task")) {
@@ -251,12 +372,6 @@ test("the proxy forwards the directory hint up to 4096 characters", async (t) =>
 
     res.end(JSON.stringify({ result: { projects: [] } }));
   });
-
-  const { client } = await proxy(
-    t,
-    { data: await data(t), port },
-    { SUBAGENT_PLATFORM_TOKEN: token },
-  );
 
   for (const directory of ["file:///a b", `file:///${"a".repeat(4096)}`]) {
     await client.callTool({

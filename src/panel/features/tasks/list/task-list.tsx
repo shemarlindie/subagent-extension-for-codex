@@ -7,7 +7,6 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from "react";
 
-import { MISSING_CHECKOUTS } from "../../../../core/shared/projects/project-key.ts";
 import { CONNECTION } from "../../../app/state/connection.ts";
 import {
   useController,
@@ -34,6 +33,7 @@ import { projectGroupName } from "../../projects/selectors.ts";
 import { PinnedGroup } from "./pinned-group.tsx";
 import { ProjectGroups, useProjectGroups } from "./project-groups.tsx";
 import { keepRowFocus, visibleRow } from "./row-focus.ts";
+import { selectionView } from "./selection-actions.ts";
 import { ShowMoreRow } from "./show-more-row.tsx";
 import { TaskListCount } from "./task-list-count.tsx";
 import { TaskListScrollbar } from "./task-list-scrollbar.tsx";
@@ -112,10 +112,7 @@ export function TaskList() {
     project: list.project,
   });
 
-  const projectName = (key: string) =>
-    key === MISSING_CHECKOUTS
-      ? "Missing checkouts"
-      : projectGroupName(key, choices.get(key));
+  const projectName = (key: string) => projectGroupName(key, choices.get(key));
 
   const current = listedTask(list);
 
@@ -137,7 +134,7 @@ export function TaskList() {
   ];
 
   const selection = useTaskSelection(
-    JSON.stringify([scopeVersion, list.search, list.filter]),
+    selectionView(scopeVersion, list.search, list.filter),
     tasks,
     shown,
   );

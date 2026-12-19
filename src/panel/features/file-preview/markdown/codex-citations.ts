@@ -24,50 +24,44 @@ const PATH_ATTRIBUTE = /(?:^|\s)path="([^"]+)"/;
  */
 const PRIVATE_MARKER = /\uE200[^\uE201]*(?:\uE201|$)/g;
 
-/**
- * The text with each file citation replaced by a `cite` element that names
- * the file and carries its path in `data-path`. Undefined without one.
- */
-function splitCitations(text: string): MarkdownNode[] | undefined {
-  const nodes: MarkdownNode[] = [];
+/** Keep literal citation paths separate from the surrounding Markdown. */
+export function citationParts(text: string) {
+  const parts: (string | { path: string })[] = [];
+  const value = text.replace(PRIVATE_MARKER, "");
   let rest = 0;
 
-  for (const match of text.matchAll(FILE_CITATION)) {
+  for (const match of value.matchAll(FILE_CITATION)) {
     const path = PATH_ATTRIBUTE.exec(match[1] ?? "")?.[1];
     if (!path) continue;
-
-    if (match.index > rest) {
-      nodes.push({ type: "text", value: text.slice(rest, match.index) });
-    }
-
-    nodes.push({
-      type: "text",
-      value: fileName(path),
-      data: { hName: "cite", hProperties: { dataPath: path } },
-    });
-
+    if (match.index > rest) parts.push(value.slice(rest, match.index));
+    parts.push({ path });
     rest = match.index + match[0].length;
   }
 
-  if (rest === 0) return undefined;
-  if (rest < text.length) nodes.push({ type: "text", value: text.slice(rest) });
+  if (!parts.length || rest < value.length) parts.push(value.slice(rest));
 
-  return nodes;
+  return parts;
 }
 
 function replaceCitations(node: MarkdownNode) {
   if (!node.children) return;
 
-  node.children = node.children.flatMap((child) => {
-    if (child.type === "text") {
-      const value = (child.value ?? "").replace(PRIVATE_MARKER, "");
+  node.children = node.children.flatMap((child): MarkdownNode[] => {
+    if (child.type !== "text") {
+      replaceCitations(child);
 
-      return splitCitations(value) ?? [{ ...child, value }];
+      return [child];
     }
 
-    replaceCitations(child);
-
-    return [child];
+    return citationParts(child.value ?? "").map((part) =>
+      typeof part === "string"
+        ? { ...child, value: part }
+        : {
+            type: "text",
+            value: fileName(part.path),
+            data: { hName: "cite", hProperties: { dataPath: part.path } },
+          },
+    );
   });
 }
 

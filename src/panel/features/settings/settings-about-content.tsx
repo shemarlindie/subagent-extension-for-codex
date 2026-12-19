@@ -8,7 +8,7 @@ import { SettingsSearchContext } from "./search/settings-search-context.ts";
 import { SettingsSearchHighlight } from "./search/settings-search-highlight.tsx";
 import {
   aboutDiagnosticsMatch,
-  aboutRowMatches,
+  visibleAboutSections,
 } from "./settings-about-search.ts";
 import { SettingsDataDirectory } from "./settings-data-directory.tsx";
 import { SettingsProviderVersion } from "./settings-provider-version.tsx";
@@ -32,14 +32,13 @@ export function SettingsAboutContent({
   const sections = aboutSections(info, host);
 
   // Diagnostics always copy every row, whatever search shows.
-  const diagnostics = aboutDiagnostics(info, sections);
+  const diagnostics = aboutDiagnostics(
+    "Subagent Platform for Codex",
+    info,
+    sections,
+  );
 
-  const visibleSections = sections
-    .map(({ title, rows }) => ({
-      title,
-      rows: rows.filter(({ label }) => aboutRowMatches(search, title, label)),
-    }))
-    .filter(({ rows }) => rows.length);
+  const visibleSections = visibleAboutSections(sections, search);
 
   const showDiagnostics = aboutDiagnosticsMatch(search);
 

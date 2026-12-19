@@ -3,7 +3,11 @@ import { useWatch, type UseFormReturn } from "react-hook-form";
 
 import { Field } from "../../../shared/forms/fields.tsx";
 import { FormSelect } from "../../../shared/forms/form-select.tsx";
-import { pendingPlaceholder, type DelegateValues } from "../delegate-values.ts";
+import {
+  pendingPlaceholder,
+  workspaceOptions,
+  type DelegateValues,
+} from "../delegate-values.ts";
 
 interface WorkspaceFieldProps {
   form: UseFormReturn<DelegateValues>;
@@ -35,22 +39,7 @@ export const WorkspaceField = memo(function WorkspaceField({
         placeholder={
           unresolved ? pendingPlaceholder(settingsLoading) : undefined
         }
-        options={
-          inPlace
-            ? [
-                {
-                  value: "current_repo",
-                  label: "Project folder (edits apply directly)",
-                },
-              ]
-            : [
-                { value: "worktree", label: "Isolated worktree" },
-                {
-                  value: "current_repo",
-                  label: "Project folder (uncommitted changes)",
-                },
-              ]
-        }
+        options={workspaceOptions(inPlace)}
       />
     </Field>
   );

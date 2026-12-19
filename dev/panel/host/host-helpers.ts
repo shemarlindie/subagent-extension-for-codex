@@ -6,15 +6,24 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { ProviderPolicy } from "../../../src/core/shared/providers/types.ts";
 import { SendRejectedError } from "../../../src/core/shared/tasks/conversation/send-errors.ts";
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
+import { PANEL_THEMES, PANEL_WIDTHS } from "../presets.ts";
 import { withLongList } from "../scenarios/long-list-scenarios.ts";
 import type { PreviewPlanUsageState } from "../scenarios/plan-usage.ts";
 import { previewTool, type PreviewOptions } from "../scenarios/tools.ts";
 import { saveSettings } from "../scenarios/view-tools.ts";
 
+export const filePickers = {
+  native: "Native dialog",
+  single: "One file",
+  multiple: "Multiple files",
+  partial: "One file and one missing",
+  cancel: "Cancel",
+};
+
 export type Settings = {
   source: "fixtures" | "live";
   launch: "thread" | "global";
-  theme: "light" | "dark";
+  theme: keyof typeof PANEL_THEMES;
   displayMode: McpUiDisplayMode;
   width: string;
   canSend: boolean;
@@ -39,6 +48,7 @@ export type Settings = {
   successfulBudgetUpdates: boolean;
   /** Fixtures only; delays content reads so loading placeholders can be inspected. */
   slowAsyncReads: boolean;
+  filePicker: keyof typeof filePickers;
   /** Fixtures only; `long` adds 3,000 failed tasks in `/demo/history`. */
   taskList?: "standard" | "long";
   /** Projects registered in fixtures mode, kept until Reset. */
@@ -115,20 +125,13 @@ export function normalizeCwd(value: string) {
   return url.href;
 }
 
-export const WIDTHS = [
-  ["360", "360px"],
-  ["480", "480px"],
-  ["760", "760px"],
-  ["fill", "Fill"],
-] as const;
-
 // Each URL param names a toolbar choice and the values it accepts.
 const URL_SETTINGS: Record<string, [keyof Settings, readonly string[]]> = {
   data: ["source", ["fixtures", "live"]],
   launch: ["launch", ["thread", "global"]],
-  theme: ["theme", ["light", "dark"]],
+  theme: ["theme", Object.keys(PANEL_THEMES)],
   display: ["displayMode", ["inline", "fullscreen"]],
-  width: ["width", WIDTHS.map(([value]) => value)],
+  width: ["width", [...PANEL_WIDTHS, "fill"]],
   tasks: ["taskList", ["standard", "long"]],
 };
 
@@ -226,7 +229,9 @@ export function codexMeta(
  */
 export function fixtureLaunchArgs(
   settings: Pick<Settings, "launch" | "threadId" | "cwd">,
+  task?: string,
 ) {
+  if (task) return { task_id: task };
   const meta = codexMeta(settings);
   if (!meta) return {};
 
@@ -301,6 +306,64 @@ export async function fixtureServiceCall(
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
+// Keep mutations out of this list so the inspection toggle never delays writes.
+const fixtureReadTools = new Set([
+  "browse_files",
+  "get_changed_file",
+  "get_panel_context",
+  "get_settings",
+  "app_get_about",
+  "app_get_attachment",
+  "app_get_visual",
+  "app_get_viewed_image",
+  "app_get_original_response",
+  "app_get_change_counts",
+  "app_get_change_list",
+  "app_get_file_change",
+  "app_get_turn_activity",
+  "app_list_commands",
+  "list_projects",
+  "app_list_tasks",
+  "list_workers",
+  "app_refresh_plan_usage",
+  "app_wait_for_updates",
+]);
+
+export async function delayFixtureRead(name: string) {
+  if (fixtureReadTools.has(name)) {
+    await new Promise<void>((resolve) => setTimeout(resolve, 1200));
+  }
+}
+
+/** Translate the host controls shared by browser and Claude Code fixtures. */
+export function fixtureOptions(settings: Partial<Settings>) {
+  return {
+    autoRegisterChatProject: settings.autoRegister,
+    claudeUnavailable: settings.claudeUnavailable,
+    claudeSignInEnding: settings.claudeSignInEnding,
+    managedPolicy: settings.managedPolicy
+      ? parseManagedPolicies(settings.managedPolicy)
+      : undefined,
+    planUsage: settings.planUsage,
+    successfulBudgetUpdates: settings.successfulBudgetUpdates,
+    deferTaskList: settings.slowAsyncReads,
+    longTaskList: settings.taskList === "long",
+  };
+}
+
+type FixtureOptions = PreviewOptions & { longTaskList?: boolean };
+
+/** Both hosts keep panel settings for the lifetime of the fixture session. */
+export function fixtureResult(
+  name: string,
+  args: Record<string, unknown>,
+  { longTaskList, ...options }: FixtureOptions,
+) {
+  return name === "app_update_settings"
+    ? saveSettings(args.set)
+    : previewTool(name, args, longTaskList ? withLongList(options) : options);
+}
+
 /**
  * A fixture result shaped like the service's MCP tool result. `longTaskList`
  * adds the long task list fixture.
@@ -308,18 +371,10 @@ const errorText = (error: unknown) =>
 export function fixtureCall(
   name: string,
   args: Record<string, unknown>,
-  { longTaskList, ...options }: PreviewOptions & { longTaskList?: boolean },
+  options: FixtureOptions,
 ): CallToolResult {
   try {
-    // Fixtures keep panel settings, so preview toggles such as Wrap lines stick.
-    const result =
-      name === "app_update_settings"
-        ? saveSettings(args.set)
-        : previewTool(
-            name,
-            args,
-            longTaskList ? withLongList(options) : options,
-          );
+    const result = fixtureResult(name, args, options);
 
     // The openers and settings tools return their payload unwrapped.
     const unwrapped =

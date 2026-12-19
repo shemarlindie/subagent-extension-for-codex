@@ -2,6 +2,7 @@ import { Collapsible } from "@base-ui/react/collapsible";
 import { useLayoutEffect, useRef } from "react";
 
 import {
+  currentPlanStep,
   planProgress,
   type TaskPlan,
 } from "../../../../core/shared/tasks/plan.ts";
@@ -55,10 +56,8 @@ export function PlanCard({ taskId, plan, working, onResize }: PlanCardProps) {
   const title = stale ? "Plan from before your last message" : "Plan";
   const label = `${title}, ${count} steps done`;
 
-  // The step in progress, or the next one when none is. Catching up with
-  // `start` can leave earlier steps pending.
   const current =
-    plan.steps.find((s) => s.status === "in_progress") ??
+    currentPlanStep(plan.steps) ??
     plan.steps.find((s) => s.status === "pending");
 
   // Collapsed, the row shows the current step, unless the plan is stale.

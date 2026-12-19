@@ -1,14 +1,6 @@
 import { useState } from "react";
 
-import type { EventPayloadMap } from "../../../../core/shared/events/event-contract.ts";
-import { eventPayload } from "../../../../core/shared/events/payload.ts";
-import { activityPresentation } from "../../../../core/shared/providers/activity/presentation.ts";
-import {
-  activityFailed,
-  compactionSummary,
-  replyText,
-} from "../../../../core/shared/tasks/activity/activity-events.ts";
-import { fieldLabel, scalarText } from "../../../../core/shared/text.ts";
+import { activityFailed } from "../../../../core/shared/tasks/activity/activity-events.ts";
 import type { Event } from "../../../app/state/types.ts";
 import { Button } from "../../../shared/components/button/button.tsx";
 import { JsonTree } from "../../../shared/components/json-tree/json-tree.tsx";
@@ -17,10 +9,11 @@ import { StructuredValue } from "../shared/structured-value.tsx";
 import { ActivityContent } from "./activity-content.tsx";
 import {
   eventTitle,
+  eventToolNames,
   RESPONSE_PREVIEW_LENGTH,
   responsePreview,
 } from "./activity-utils.ts";
-import { eventFields } from "./event-fields.ts";
+import { eventBody, type ResultPreviewProps } from "./event-fields.ts";
 import { EVENT_TAIL_SIZE } from "./event-history.ts";
 import { OriginalResponseDetails } from "./original-response-details.tsx";
 
@@ -54,11 +47,7 @@ function ResultPreview({
   text,
   format = "markdown",
   pageUrl,
-}: {
-  text: string;
-  format?: NonNullable<EventPayloadMap["tool.completed"]["preview"]>;
-  pageUrl?: string;
-}) {
+}: ResultPreviewProps) {
   const [expanded, setExpanded] = useState(false);
   const [cut, setCut] = useState(false);
   const markdown = format === "markdown";
@@ -98,87 +87,22 @@ function ResultPreview({
 }
 
 export function EventBody({ event }: { event: Event }) {
-  const message =
-    eventPayload(event, "agent.message") ??
-    eventPayload(event, "agent.content");
+  const { preview, title, content, markdown, error, prose, fields } =
+    eventBody(event);
 
-  if (message) {
-    return (
-      <ActivityContent
-        content={message.content ?? message.text}
-        markdown={message.role !== "user"}
-      />
-    );
-  }
-
-  const preview = replyText(event) ?? compactionSummary(event);
-
-  if (preview !== undefined) {
-    return <ResultPreview text={preview} />;
-  }
-
-  const toolStarted = eventPayload(event, "tool.started");
-
-  if (toolStarted) {
-    return <StructuredValue value={toolStarted.input} />;
-  }
-
-  const toolCompleted = eventPayload(event, "tool.completed");
-
-  if (toolCompleted) {
-    if (toolCompleted.preview && typeof toolCompleted.content === "string") {
-      return (
-        <ResultPreview
-          text={toolCompleted.content}
-          format={toolCompleted.preview}
-          pageUrl={toolCompleted.page_url}
-        />
-      );
-    }
-
-    return <ActivityContent content={toolCompleted.content} />;
-  }
-
-  const presentation = activityPresentation(event);
-
-  if (presentation.stream) {
-    const stream = presentation.stream;
-
-    return (
-      <>
-        <p className="muted">{fieldLabel(stream.title ?? "Streaming")}</p>
-        {stream.content ? (
-          <ActivityContent content={stream.content} markdown />
-        ) : (
-          <StructuredValue value={stream.details} />
-        )}
-      </>
-    );
-  }
-
-  if (presentation.body) {
-    return (
-      <>
-        {/* The worker's messages are Markdown; user messages carry tool results. */}
-        <ActivityContent
-          content={presentation.body.content}
-          markdown={presentation.body.role !== "user"}
-        />
-        {presentation.body.error != null && (
-          <p className="error">{scalarText(presentation.body.error)}</p>
-        )}
-      </>
-    );
-  }
-
-  const { prose, fields } = eventFields(event);
+  if (preview) return <ResultPreview {...preview} />;
 
   return (
     <>
-      {prose.map((text, index) => (
+      {title && <p className="muted">{title}</p>}
+      {content !== undefined && (
+        <ActivityContent content={content} markdown={markdown ?? false} />
+      )}
+      {error !== undefined && <p className="error">{error}</p>}
+      {prose?.map((text, index) => (
         <ActivityContent key={index} content={text} />
       ))}
-      <StructuredValue value={fields} />
+      {fields !== undefined && <StructuredValue value={fields} />}
     </>
   );
 }
@@ -198,13 +122,7 @@ export function EventDetails({
 }: EventDetailsProps) {
   const [initialNewestId] = useState(() => events.at(-1)?.id);
 
-  const toolNames = new Map(
-    events.flatMap((event) => {
-      const tool = eventPayload(event, "tool.started");
-
-      return tool?.id ? [[tool.id, tool.name ?? "Tool"]] : [];
-    }),
-  );
+  const tools = eventToolNames(events);
 
   return (
     <>
@@ -214,7 +132,6 @@ export function EventDetails({
         </p>
       )}
       {[...events].reverse().map((event) => {
-        const id = eventPayload(event, "tool.completed")?.id;
         const failed = activityFailed(event);
 
         return (
@@ -225,13 +142,7 @@ export function EventDetails({
             <div className="activity-body">
               {!rawOnly && (
                 <>
-                  <strong>
-                    {eventTitle(
-                      event,
-                      failed,
-                      id ? toolNames.get(id) : undefined,
-                    )}
-                  </strong>
+                  <strong>{eventTitle(event, failed, tools)}</strong>
                   <EventBody event={event} />
                 </>
               )}

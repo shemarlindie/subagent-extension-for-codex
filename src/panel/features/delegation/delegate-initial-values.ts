@@ -43,7 +43,7 @@ export type DelegateFormState = Pick<
 let fallbackDefaults: ReturnType<typeof settingsDefaults> | undefined;
 
 /** Keep settings-dependent fields blank until their read succeeds. */
-export function formDefaults(dialog: DelegateDialog) {
+export function formDefaults(dialog: Pick<DelegateDialog, "defaults">) {
   return dialog.defaults ?? (fallbackDefaults ??= settingsDefaults(""));
 }
 

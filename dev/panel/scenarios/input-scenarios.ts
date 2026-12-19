@@ -268,6 +268,26 @@ export const inputTasks: Task[] = [
     pending_input: claudeMcpToolRequest,
     ...timestamps(31, 1),
   },
+  {
+    ...taskBase,
+    id: "preview-oversized-permission",
+    title: "Regenerate the session fixtures",
+    description: "Rewrite the recorded session fixtures from the new schema.",
+    worker_profile: "implementer",
+    provider_options: settingOptions(),
+    status: "waiting",
+    waiting_reason: "waiting_for_permission",
+    pending_input: {
+      id: "preview-oversized-request",
+      tool: "Write",
+      kind: "permission",
+      input: {
+        file_path: "/demo/fixtures/sessions.json",
+        content: '{"session":"expired"}\n'.repeat(20000),
+      },
+    },
+    ...timestamps(32, 1),
+  },
 ];
 
 export const inputTimelines = [

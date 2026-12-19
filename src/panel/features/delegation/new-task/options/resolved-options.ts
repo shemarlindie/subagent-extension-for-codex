@@ -48,6 +48,7 @@ export function resolvedOptions(
   const allowed = providerModel && modelAllowed(policy, models, providerModel);
 
   return {
+    selection: resolved,
     models,
     modelExcluded: !modelAllowed(policy, models, splitModel(model).model),
     reasoning: resolved?.providerReasoning,
@@ -62,8 +63,8 @@ export function resolvedOptions(
 
 /**
  * The model, reasoning and permission in effect: abbreviated for the
- * summary (`Sonnet 5.5 · H · Ask`) and in full, as the chips read them, for
- * its label.
+ * summary (`Sonnet 5.5 · H · Ask`), in full, as the chips read them, for
+ * its label, and split for a row that names the model above the rest.
  */
 export function settingsSummary(
   resolved: ResolvedOptions,
@@ -93,6 +94,9 @@ export function settingsSummary(
     parts.filter(Boolean).join(" · ");
 
   return {
+    model: modelLabel,
+    /** The reasoning and permission in effect, under the model's name. */
+    details: line([supportsReasoning && reasoningText, runs]),
     summary: line([
       modelLabel,
       supportsReasoning && reasoningShort,

@@ -3,11 +3,8 @@ import type { RemoveProjectDialog } from "../../app/state/types.ts";
 import { Notice } from "../../shared/components/notice/notice.tsx";
 import { defineDialog } from "../../shared/dialogs/dialog-definition.ts";
 import { ProjectRemovalForm } from "./project-removal-form.tsx";
-import {
-  projectApproved,
-  projectDisplayName,
-  worktreeCount,
-} from "./selectors.ts";
+import { removalAccess } from "./project-removal.ts";
+import { projectDisplayName, worktreeCount } from "./selectors.ts";
 
 type RemoveProjectFormProps = { dialog: RemoveProjectDialog };
 
@@ -19,33 +16,10 @@ function RemoveProjectForm({ dialog }: RemoveProjectFormProps) {
 
   const { project } = dialog;
 
-  const links = projects.filter(
-    (row) => row.inherited && row.project === project.repository,
-  );
-
-  const main = projects.find(
-    (row) =>
-      row.kind === "repository" &&
-      row.repository === project.project &&
-      !row.missing,
-  );
-
-  const parent = projects.find(
-    (row) =>
-      row.kind === "parent" &&
-      !row.missing &&
-      row.repository !== project.repository &&
-      projectApproved([row], project.repository),
-  );
-
-  const source = main ?? parent;
-
-  const auto =
-    autoRegisterChat &&
-    !project.missing &&
-    project.kind === "repository" &&
-    !source &&
-    (project.git === "ready" || project.git === "no_commits");
+  const { links, main, source, auto } = removalAccess(project, {
+    projects,
+    autoRegisterChat,
+  });
 
   return (
     <ProjectRemovalForm dialog={dialog} title="Remove project?">

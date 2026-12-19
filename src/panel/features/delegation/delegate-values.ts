@@ -22,3 +22,17 @@ export type DelegateValues = {
 export function pendingPlaceholder(loading: boolean) {
   return loading ? "Loading…" : "Unavailable";
 }
+
+/** A checkout without a commit can only run tasks in place. */
+export function workspaceOptions(inPlace: boolean) {
+  const folder = {
+    value: "current_repo",
+    label: inPlace
+      ? "Project folder (edits apply directly)"
+      : "Project folder (uncommitted changes)",
+  };
+
+  return inPlace
+    ? [folder]
+    : [{ value: "worktree", label: "Isolated worktree" }, folder];
+}

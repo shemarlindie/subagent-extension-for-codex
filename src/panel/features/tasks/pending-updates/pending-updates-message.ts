@@ -10,8 +10,25 @@ export const UPDATE_LABELS: Record<ParentUpdate["kind"], string> = {
   budget: "Budget reached",
 };
 
+/** Only checked updates go into the message or get marked as seen. */
+export function selectedUpdates(
+  tasks: PendingTaskUpdates[],
+  unchecked: ReadonlySet<number>,
+) {
+  const selected = tasks
+    .map((task) => ({
+      ...task,
+      updates: task.updates.filter((u) => !unchecked.has(u.event_id)),
+    }))
+    .filter((task) => task.updates.length);
+
+  const ids = selected.flatMap((task) => task.updates.map((u) => u.event_id));
+
+  return { selected, ids };
+}
+
 /**
- * One message asking Codex to read the selected updates. Each task's cursor
+ * One message asking the parent to read the selected updates. Each task's cursor
  * sits just before its oldest selected update, so `list_messages` returns them
  * and records them as seen.
  */

@@ -156,7 +156,23 @@ export function formatActivityTime(
   }
 }
 
-export function eventTitle(event: Event, failed: boolean, toolName?: string) {
+/** Match tool results to their names within this activity group. */
+export function eventToolNames(events: Event[]) {
+  const tools = new Map<string, string>();
+
+  for (const event of events) {
+    const tool = eventPayload(event, "tool.started");
+    if (tool?.id) tools.set(tool.id, tool.name ?? "Tool");
+  }
+
+  return tools;
+}
+
+export function eventTitle(
+  event: Event,
+  failed: boolean,
+  tools: ReadonlyMap<string, string>,
+) {
   const presentation = activityPresentation(event);
   if (presentation.title) return presentation.title;
   if (eventPayload(event, "agent.message")) return "Worker message";
@@ -173,7 +189,11 @@ export function eventTitle(event: Event, failed: boolean, toolName?: string) {
     return `${started.name ?? "Tool"} started`;
   }
 
-  if (eventPayload(event, "tool.completed")) {
+  const completed = eventPayload(event, "tool.completed");
+
+  if (completed) {
+    const toolName = completed.id ? tools.get(completed.id) : undefined;
+
     return `${toolName ?? "Tool"} ${failed ? "failed" : "completed"}`;
   }
 

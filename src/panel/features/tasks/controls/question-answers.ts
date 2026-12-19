@@ -7,6 +7,19 @@ import type {
 export const SKIPPED_ANSWER =
   "(Skipped: the user has no preference; use your best judgment.)";
 
+/** Single choices start blank and multiple choices start with no selections. */
+export function emptyAnswers(questions: Question[]): Answers {
+  return {
+    answers: Object.fromEntries(
+      questions.map((question, index) => [
+        index,
+        question.multiSelect ? [] : "",
+      ]),
+    ),
+    custom: {},
+  };
+}
+
 // Presets come first; a typed answer replaces a single choice and joins a multiple one.
 function answerFor(
   question: Question,

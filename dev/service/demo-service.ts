@@ -46,7 +46,7 @@ const options: FixtureProviderOptions = {
 };
 
 await serve({
-  host: codexHost,
+  hosts: [codexHost],
   registrations: [
     {
       id: fixtureDefinition.id,

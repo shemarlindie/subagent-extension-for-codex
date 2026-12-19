@@ -4,12 +4,12 @@ import type {
 } from "@openai/mcp-extensions/server";
 import { z } from "zod";
 
-import type { HostAdapter } from "../../../core/service/platform/host/host-adapter.ts";
+import type { AppHostAdapter } from "../../../core/service/platform/host/host-adapter.ts";
+import { serverInstructions } from "../../../core/service/platform/host/instructions.ts";
 import {
   tool,
   type AnyTool,
 } from "../../../core/service/platform/server/tools/definition.ts";
-import { SERVER_INSTRUCTIONS } from "./instructions.ts";
 import {
   composerMentionsEnabled,
   mentionSearchSchema,
@@ -19,11 +19,18 @@ import {
 } from "./mentions.ts";
 import { checkPluginInstalls } from "./plugin-installs.ts";
 
+const panelTool = "open_subagent_platform";
+
 /** Codex: directory and conversation hints, the panel's entrypoints and mentions. */
-export const codexHost: HostAdapter = {
+export const codexHost: AppHostAdapter = {
+  id: "codex",
+  defaultProvider: "claude",
   // Opts in to sandbox metadata, verified in the public rust-v0.160.0 source.
   capabilities: { experimental: { "codex/sandbox-state-meta": {} } },
-  instructions: SERVER_INSTRUCTIONS,
+  instructions: serverInstructions(
+    "Delegate work to Claude without leaving Codex.",
+    `Reopen its panel with ${panelTool}(task_id), never another start_task.`,
+  ),
   hints(meta) {
     const state = meta?.["codex/sandbox-state-meta"] as
       { sandboxCwd?: unknown } | undefined;
@@ -39,7 +46,7 @@ export const codexHost: HostAdapter = {
     };
   },
   panel: {
-    name: "open_subagent_platform",
+    name: panelTool,
     globalName: "app_open_subagent_platform_global",
     // Bump the URI when resource metadata or the panel's tool calls change, to
     // invalidate host caches.

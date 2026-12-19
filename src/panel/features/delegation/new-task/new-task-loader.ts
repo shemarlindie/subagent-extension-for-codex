@@ -5,7 +5,10 @@ import type {
 import { settingAt } from "../../../../core/shared/settings/setting-path.ts";
 import { withSetting } from "../../../../core/shared/settings/settings-schema.ts";
 import { titleCase } from "../../../../core/shared/text.ts";
-import type { TaskSessionState } from "../../../app/state/session/session-state.ts";
+import type {
+  SessionStateStore,
+  TaskSessionState,
+} from "../../../app/state/session/session-state.ts";
 import type {
   DelegateDialog,
   DelegateDialogRead,
@@ -18,6 +21,7 @@ import type {
 } from "../../../app/state/types.ts";
 import { errorMessage } from "../../../shared/utils/error-message.ts";
 import {
+  draftFileIds,
   uploadArguments,
   type LoadedFile,
 } from "../../attachments/draft-file.ts";
@@ -38,6 +42,7 @@ import { newTaskSessionId } from "./new-task-values.ts";
 
 interface NewTaskLoaderContext extends DelegateReadContext {
   snapshot(): Snapshot;
+  session(): SessionStateStore;
   seedDraft(dialog: DelegateDialog, draft: PersistedDialogDraft): void;
   explicitSelection(): boolean;
   closed(): boolean;
@@ -49,7 +54,11 @@ interface NewTaskLoaderContext extends DelegateReadContext {
   /** Clears the task selection, closing any open composer too. */
   leaveSelection(): void;
   /** Selects a task the composer just created, with Chat's arrival state. */
-  created(task: Task, arrival: Partial<TaskSessionState>): Promise<void>;
+  created(
+    task: Task,
+    arrival: Partial<TaskSessionState>,
+    sentDraft: boolean,
+  ): Promise<void>;
   /** Retries the panel context read through the next refresh. */
   refresh(): void;
 }
@@ -82,6 +91,8 @@ export class NewTaskLoader {
   private savesRunning = 0;
   /** Whether the current settings read includes every profile save. */
   private readIncludesSaves = false;
+  /** The latest settings read, which alone may replace the loaded defaults. */
+  private settingsRead = 0;
 
   constructor(private context: NewTaskLoaderContext) {}
 
@@ -177,9 +188,8 @@ export class NewTaskLoader {
 
       this.context.patch({ ...result?.snapshot, dialog: form });
     } else {
-      if (result?.defaults) {
-        this.loadedDefaults = result.defaults;
-        if (this.readIncludesSaves) this.savedSettings.clear();
+      if (result?.defaults && request === this.settingsRead) {
+        this.defaultsRead(result.defaults);
       }
 
       this.context.patch({ ...result?.snapshot, newTask: form });
@@ -249,20 +259,27 @@ export class NewTaskLoader {
     return this.context.tool<Task | TrustPrompt>("start_task", request);
   }
 
-  /**
-   * Start on the provider chosen by the composer, or return its trust prompt or error.
-   */
+  /** Start from the open composer. */
   async start(
     values: DelegateValues,
     provider: string,
-    composerHeight?: number,
-    decision?: FolderDecision,
+    {
+      composerHeight,
+      decision,
+    }: {
+      composerHeight?: number;
+      decision?: FolderDecision;
+    } = {},
   ): Promise<string | TrustPrompt | undefined> {
     const state = this.context.snapshot();
-    const newTask = state.newTask;
+    if (state.busy || state.dialog || this.context.closed()) return;
 
-    if (!newTask || state.busy || this.context.closed()) return undefined;
+    const scope = state.newTask?.scope;
+    if (scope === undefined || scope !== state.scopeVersion) return;
 
+    const id = newTaskSessionId(state.conversation);
+    const draft = () => this.context.session().get("newTask", id);
+    const sent = draft();
     this.context.patch({ busy: true });
     let task: Task | TrustPrompt;
 
@@ -276,19 +293,23 @@ export class NewTaskLoader {
 
     if (this.context.closed()) return undefined;
 
-    // The composer follows global project changes, so compare its opening scope.
-    if (this.context.snapshot().scopeVersion !== newTask.scope) {
+    if (this.context.snapshot().scopeVersion !== scope) {
       return "The project or conversation changed while the task was starting. Check the original scope before retrying.";
     }
 
     if ("folder_trust" in task) return task;
 
     // Chat's composer eases down from this box's height and takes over focus.
-    await this.context.created(task, {
-      composerCollapsed: false,
-      composerArrival: composerHeight,
-      composerFocus: true,
-    });
+    await this.context.created(
+      task,
+      {
+        composerCollapsed: false,
+        composerArrival: composerHeight,
+        composerFocus: true,
+      },
+      draft().draft === sent.draft &&
+        draftFileIds(draft().files) === draftFileIds(sent.files),
+    );
 
     return undefined;
   }
@@ -344,6 +365,11 @@ export class NewTaskLoader {
     return undefined;
   }
 
+  private defaultsRead(defaults: Defaults) {
+    this.loadedDefaults = defaults;
+    if (this.readIncludesSaves) this.savedSettings.clear();
+  }
+
   /**
    * The defaults as saved, which undo of a profile choice returns to: the
    * last loaded ones with each profile save confirmed since. They outlast the
@@ -362,7 +388,10 @@ export class NewTaskLoader {
   private load(form: NewTaskState | DelegateDialog) {
     // A read that starts while no profile save runs includes every save so
     // far. One that starts during a save can miss it.
-    if (!("kind" in form)) this.readIncludesSaves = !this.savesRunning;
+    if (!("kind" in form) && form.statuses.settings === "loading") {
+      this.settingsRead = form.request;
+      this.readIncludesSaves = !this.savesRunning;
+    }
 
     startDelegateReads(this.context, form.statuses, (...update) =>
       this.update(form.request, ...update),

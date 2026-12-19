@@ -5,16 +5,15 @@ import {
   saveStrings,
   storedStrings,
 } from "../../../shared/utils/stored-strings.ts";
-
-const STORAGE_KEY = "dw_collapsed_projects";
+import { COLLAPSED_PROJECTS_KEY } from "./paged-groups.ts";
 
 /** Store deviations from the default. Only Missing checkouts starts closed. */
 export function useCollapsedProjects() {
-  const [overrides, setOverrides] = useState(() => storedStrings(STORAGE_KEY));
-  useEffect(() => saveStrings(STORAGE_KEY, overrides), [overrides]);
+  const [overrides, setOverrides] = useState(() =>
+    storedStrings(COLLAPSED_PROJECTS_KEY),
+  );
 
-  const isOpen = (key: string) =>
-    overrides.has(key) === (key === MISSING_CHECKOUTS);
+  useEffect(() => saveStrings(COLLAPSED_PROJECTS_KEY, overrides), [overrides]);
 
   const setGroupOpen = useCallback(
     (project: string, open: boolean) =>
@@ -32,5 +31,5 @@ export function useCollapsedProjects() {
     [],
   );
 
-  return [isOpen, setGroupOpen] as const;
+  return [overrides, setGroupOpen] as const;
 }

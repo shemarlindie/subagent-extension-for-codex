@@ -188,7 +188,8 @@ function panelContext(args: Record<string, unknown>, options: PreviewOptions) {
       : {}),
     panel_scope: {
       conversation_id: conversation,
-      ...(repository
+      // A missing checkout's old path would exclude its own task.
+      ...(repository && project !== null
         ? {
             repository,
             ...(project && { project }),

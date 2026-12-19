@@ -115,6 +115,34 @@ test("a thread's composer starts the task in that conversation and clears only i
   assert.equal(saved(), values.description);
 });
 
+test("a late start preserves edits and files added after submission", async (t) => {
+  const { controller, transport } = await started();
+  t.onTestFinished(() => controller.dispose());
+  const gate = deferred<ReturnType<typeof task>>();
+
+  transport.handler = (name) =>
+    name === "start_task" ? gate.promise : undefined;
+
+  controller.newTasks.open();
+  await flush();
+
+  const id = newTaskSessionId();
+  controller.session.update("newTask", id, { draft: values });
+  const starting = controller.newTasks.start(values, "claude");
+  await flush();
+  const draft = { description: "Next assignment" };
+  const files = [{ id: 1, name: "notes.txt", size: 7 }];
+  controller.session.update("newTask", id, { draft, files });
+  const created = task("new");
+  transport.tasks.unshift(created);
+  gate.resolve(created);
+  assert.equal(await starting, undefined);
+  assert.equal(controller.getSnapshot().selected, "new");
+  const saved = controller.session.get("newTask", id);
+  assert.deepEqual(saved.draft, draft);
+  assert.deepEqual(saved.files, files);
+});
+
 test("a task that starts after the scope changes is not selected", async (t) => {
   const { controller, transport } = await started();
   t.onTestFinished(() => controller.dispose());

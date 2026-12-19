@@ -1,7 +1,6 @@
 import { Collapsible } from "@base-ui/react/collapsible";
 import { useLayoutEffect, useRef, useState } from "react";
 
-import { MAX_MISSING_CHECKOUTS } from "../../../core/shared/projects/project-key.ts";
 import { PAGES } from "../../app/navigation/pages.ts";
 import {
   useController,
@@ -27,6 +26,7 @@ import { ProjectGitIcon } from "./project-git-icon.tsx";
 import { ProjectListSkeleton } from "./project-list-skeleton.tsx";
 import {
   checkoutLabel,
+  managedProjects,
   projectDisplayName,
   worktreeCount,
 } from "./selectors.ts";
@@ -69,25 +69,16 @@ export function ProjectsPage() {
   );
 
   const [listRef] = useAutoList<HTMLUListElement>();
-  const registered = projects.filter((row) => !row.inherited);
-
-  const inherited = Map.groupBy(
-    projects.filter((row) => row.inherited),
-    (row) => row.project,
-  );
-
-  const missing = registered
-    .filter((row) => row.missing)
-    .map((row) => row.repository);
+  const { registered, inherited, missing } = managedProjects(projects);
 
   // A late refresh can start the notice exit after the dialog restored focus.
   const review = useRef<HTMLButtonElement>(null);
 
   useLayoutEffect(() => {
-    if (!missing.length && review.current === document.activeElement) {
+    if (!missing.count && review.current === document.activeElement) {
       document.getElementById("project-add")?.focus();
     }
-  }, [missing.length]);
+  }, [missing.count]);
 
   const disabled = busy || !connected || !scopeKnown || dialogOpen;
 
@@ -124,17 +115,15 @@ export function ProjectsPage() {
       }
     >
       <div className="project-manager">
-        <Presence show={missing.length > 0}>
+        <Presence show={missing.count > 0}>
           <Notice
             className="missing-projects"
             tone="plain"
             icon="folder-x"
             message={
               <span id="missing-project-count">
-                <MotionContent changeKey={missing.length}>
-                  {missing.length === 1
-                    ? "1 project folder is missing"
-                    : `${missing.length} project folders are missing`}
+                <MotionContent changeKey={missing.count}>
+                  {missing.message}
                 </MotionContent>
               </span>
             }
@@ -146,7 +135,7 @@ export function ProjectsPage() {
                 onClick={() =>
                   controller.open({
                     kind: "remove-missing",
-                    repositories: missing.slice(0, MAX_MISSING_CHECKOUTS),
+                    repositories: missing.repositories,
                   })
                 }
               >

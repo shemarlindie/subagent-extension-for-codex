@@ -639,7 +639,7 @@ export function serveSettings(
     if (name === "get_settings") {
       return {
         schema: { type: "object", properties: {} },
-        values: {},
+        values: { task: { provider: "claude" } },
         defaults: {},
         ...document,
       } as T;

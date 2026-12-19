@@ -10,10 +10,6 @@ import {
   useController,
   useSnapshot,
 } from "../../app/state/controller-context.tsx";
-import type {
-  RemoveMissingDialog,
-  RemoveProjectDialog,
-} from "../../app/state/types.ts";
 import { Button } from "../../shared/components/button/button.tsx";
 import { Checkbox } from "../../shared/components/checkbox/checkbox.tsx";
 import { Presence } from "../../shared/components/motion/presence.tsx";
@@ -21,37 +17,25 @@ import { Notice } from "../../shared/components/notice/notice.tsx";
 import { DialogHeading } from "../../shared/dialogs/dialog-heading.tsx";
 import { FormFooter } from "../../shared/forms/form-footer.tsx";
 import { DeletionOption } from "../tasks/controls/deletion-option.tsx";
-import {
-  RemovalReview,
-  type ReviewKind,
-} from "../tasks/controls/removal-review.tsx";
+import type { ReviewKind } from "../tasks/controls/removal-list.ts";
+import { RemovalReview } from "../tasks/controls/removal-review.tsx";
 import { TaskDeletionDetails } from "../tasks/controls/task-deletion-details.tsx";
 import { removalCount } from "../tasks/controls/task-deletion.ts";
 import { useTaskDeletionPreview } from "../tasks/controls/use-task-deletion-preview.ts";
-import { removeMissingProjects } from "./project-mutation.ts";
+import {
+  INLINE_LIMIT,
+  removalLabel,
+  removalSelection,
+  removeTasksOption,
+  submitRemoval,
+  type RemovalDialog,
+} from "./project-removal.ts";
 
 type ProjectRemovalFormProps = {
-  dialog: RemoveProjectDialog | RemoveMissingDialog;
+  dialog: RemovalDialog;
   title: string;
   children: ReactNode;
 };
-
-const INLINE_LIMIT = 5;
-
-function removalSelection(dialog: ProjectRemovalFormProps["dialog"]) {
-  if (dialog.kind === "remove-missing") return { missing: dialog.repositories };
-  const { repository, missing } = dialog.project;
-
-  return missing ? { missing: [repository] } : { repository };
-}
-
-function removalLabel(folders: number, tasks: number) {
-  const project = folders > 1 ? removalCount(folders, "project") : "project";
-
-  return tasks
-    ? `Remove ${project} and ${removalCount(tasks, "task")}`
-    : `Remove ${project}`;
-}
 
 /** Both removal flows start with approvals only. The preview binds the optional deletion to exact folders. */
 export function ProjectRemovalForm({
@@ -143,20 +127,7 @@ export function ProjectRemovalForm({
         confirmation,
       };
 
-      const removed =
-        dialog.kind === "remove-missing"
-          ? await controller.submit(() =>
-              removeMissingProjects(controller, dialog.repositories, removal),
-            )
-          : await controller.projects.manage(
-              dialog.project.repository,
-              undefined,
-              {
-                ...removal,
-                missing: dialog.project.missing,
-              },
-            );
-
+      const removed = await submitRemoval(controller, dialog, removal);
       if (!removed && removeTasks) deletion.reload();
     });
   }
@@ -195,12 +166,7 @@ export function ProjectRemovalForm({
               </ul>
             ))}
           <DeletionOption
-            label="Also remove extension task data"
-            help={
-              selection.missing
-                ? "Includes task history across all chats. Worktrees and branches stay. This can't be undone."
-                : "Across all chats for this folder, including isolated worktrees and their local branches. This can't be undone."
-            }
+            {...removeTasksOption(selection)}
             checked={removeTasks}
             disabled={busy}
             onCheckedChange={toggleTasks}

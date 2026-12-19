@@ -112,7 +112,9 @@ function schemaSource({ input, output }, contracts, publicNames, sourceText) {
 
   const generated = result
     .getZodSchemasFile(modulePath(output, input))
-    .replaceAll("z.ZodSchema<", "z.ZodType<");
+    .replaceAll("z.ZodSchema<", "z.ZodType<")
+    // Bundlers can drop unused parts of a namespace import only.
+    .replace('import { z } from "zod";', 'import * as z from "zod";');
 
   const declarations = [...generated.matchAll(/^export const (\w+Schema)\b/gm)];
 

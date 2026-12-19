@@ -125,6 +125,21 @@ test("marking shows at once and returns to what the task was when it fails", asy
   assert.deepEqual(unread(), ["a"]);
 });
 
+test("reading a displayed page leaves a later arrival unread", async () => {
+  const open = task({ id: "a", unread: true, read_through: 2 });
+  const { actions, tool, unread } = setup([open], "a");
+  tool.mockResolvedValueOnce({ unread: true, through: 4 } as never);
+  await actions.markRead(open, 4);
+
+  expect(tool).toHaveBeenCalledWith("app_set_task_read", {
+    task_id: "a",
+    read: true,
+    through: 4,
+  });
+
+  assert.deepEqual(unread(), ["a"]);
+});
+
 test("marking the open task read removes its New divider, and restores it if the service fails", async () => {
   const open = task({ id: "a", unread: true, read_through: 2 });
   const { actions, tool, snapshot } = setup([open, task({ id: "b" })], "a");

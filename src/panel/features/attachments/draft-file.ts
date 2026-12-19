@@ -67,31 +67,40 @@ export async function loadFile(file: File, name: string) {
     binary += String.fromCharCode(...bytes.subarray(i, i + 16384));
   }
 
-  const upload: UploadInput = {
+  return { upload: draftUpload(name, btoa(binary)), mime, thumbnail };
+}
+
+/** Creates an upload from the file name and base64 contents. */
+export function draftUpload(name: string, data: string): UploadInput {
+  return {
     source: "upload",
     name,
     summary: `User attached ${name}.`.slice(0, ATTACHMENT_LIMITS.summaryChars),
-    data: btoa(binary),
+    data,
   };
-
-  return { upload, mime, thumbnail };
 }
 
 /** Whether the panel can preview the file. Documents have no viewer. */
 export const draftPreviewable = ({ name, mime }: DraftFile) =>
   fileFormat({ path: name, content: "", mime_type: mime }) !== "document";
 
-/** Decode local text only when its preview opens. Images already have base64 content. */
-export function draftPreview(upload: UploadInput, mime?: string): PreviewFile {
-  if (mime) return { path: upload.name, content: upload.data, mime_type: mime };
+/** Decode an upload when a preview needs its bytes. */
+export const uploadBytes = (upload: UploadInput) =>
+  Uint8Array.from(atob(upload.data), (char) => char.charCodeAt(0));
 
-  const bytes = Uint8Array.from(atob(upload.data), (char) =>
-    char.charCodeAt(0),
-  );
+/** Reuse bytes read for type detection. Images keep their base64 content. */
+export function draftPreview(
+  upload: UploadInput,
+  mime?: string,
+  bytes?: Uint8Array,
+): PreviewFile {
+  if (mime) return { path: upload.name, content: upload.data, mime_type: mime };
 
   return {
     path: upload.name,
-    content: new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes),
+    content: new TextDecoder("utf-8", { ignoreBOM: true }).decode(
+      bytes ?? uploadBytes(upload),
+    ),
     mime_type: "text/plain",
   };
 }
@@ -113,7 +122,7 @@ export function uploadArguments(files: readonly LoadedFile[] = []) {
   return attachments.length ? { attachments } : {};
 }
 
-export function fileLimit(file: File, prior: DraftFile[]) {
+export function fileLimit(file: Pick<File, "size">, prior: DraftFile[]) {
   if (!file.size) return "Empty file or folder.";
 
   if (prior.length >= ATTACHMENT_LIMITS.count) {

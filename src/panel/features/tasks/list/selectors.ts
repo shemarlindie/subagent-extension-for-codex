@@ -3,6 +3,11 @@ import {
   projectKey,
 } from "../../../../core/shared/projects/project-key.ts";
 import { matchesSearch } from "../../../../core/shared/tasks/task-list.ts";
+import {
+  rowStatus,
+  stopped,
+  type RowKind,
+} from "../../../../core/shared/tasks/task-status.ts";
 import type {
   Filter,
   Question,
@@ -10,16 +15,9 @@ import type {
   Task,
 } from "../../../app/state/types.ts";
 import { isPinned, pinnedTasks } from "../pins/pin-order.ts";
-import {
-  rowStatus,
-  statusTone,
-  stopped,
-  type StatusTone,
-} from "./task-status.ts";
+import { statusTone, type StatusTone } from "./task-status.ts";
 
-export { statusLabel } from "./task-status.ts";
-
-// Display order of the filters; the panel hides "attention" without the capability.
+/** Filter labels in display order. */
 export const FILTER_LABELS: Record<Filter, string> = {
   unread: "Unread",
   attention: "Needs attention",
@@ -46,7 +44,11 @@ export function emptyListText(search: string, filter: Filter) {
   return `No tasks match “${search}”${within}.`;
 }
 
-const FILTERS = Object.keys(FILTER_LABELS) as Filter[];
+export const FILTERS = Object.keys(FILTER_LABELS) as Filter[];
+
+/** Keep All and the current filter visible even when no tasks match. */
+export const showFilter = (filter: Filter, current: Filter, count: number) =>
+  filter === "all" || filter === current || count > 0;
 
 // Reading a task changes Unread's count, so the list never opens on it by itself.
 const DEFAULT_FILTERS = FILTERS.filter((filter) => filter !== "unread");
@@ -61,9 +63,15 @@ export const terminal = (task: Task) =>
  * turns.
  */
 export function statusFilter(task: Task): Exclude<Filter, "all" | "unread"> {
-  const { kind } = rowStatus(task);
+  return rowFilter(rowStatus(task).kind, stopped(task));
+}
+
+export function rowFilter(
+  kind: RowKind,
+  wasStopped = false,
+): Exclude<Filter, "all" | "unread"> {
   if (statusTone(kind) === "attention") return "attention";
-  if (kind === "completed" || stopped(task)) return "completed";
+  if (kind === "completed" || wasStopped) return "completed";
   if (kind === "failed" || kind === "interrupted") return "failed";
 
   return "active";

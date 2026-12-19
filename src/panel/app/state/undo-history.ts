@@ -56,6 +56,7 @@ type Direction = "undo" | "redo";
 type Streak = { direction: Direction; lines: string[]; notice: number };
 
 interface UndoContext {
+  recordHistory?(): boolean;
   snapshot(): Snapshot;
   closed(): boolean;
   patch(patch: Partial<Snapshot>): void;
@@ -141,6 +142,8 @@ export class UndoHistory {
    * could reverse what it just changed.
    */
   record(entry: UndoEntry) {
+    if (this.context.recordHistory?.() === false) return;
+
     if (this.queued) {
       this.interruptions++;
       void this.enqueue(async () => this.remember(entry));
@@ -172,6 +175,8 @@ export class UndoHistory {
     start: () => Promise<T>,
     describe: (value: T) => UndoEntry | undefined,
   ): Promise<T> {
+    if (this.context.recordHistory?.() === false) return this.enqueue(start);
+
     return this.enqueue(async () => {
       const value = await start();
       const entry = describe(value);
@@ -204,6 +209,14 @@ export class UndoHistory {
       this.dismiss(this.announced.notice);
       this.announced = undefined;
     }
+  }
+
+  /** A queued change can supply the next step before it runs. */
+  canStep(direction: Direction) {
+    return (
+      this.queued > 0 ||
+      (direction === "undo" ? this.past : this.future).length > 0
+    );
   }
 
   /** Undoes `count` changes, newest first, stopping at a failure. */
@@ -244,6 +257,7 @@ export class UndoHistory {
   }
 
   private updatePending() {
+    if (this.context.recordHistory?.() === false) return;
     const undoPending = this.queued > 0;
 
     if (

@@ -31,7 +31,7 @@ type AboutRow = {
   dataDirectory?: true;
 };
 
-type AboutSection = { title: string; rows: AboutRow[] };
+export type AboutSection = { title: string; rows: AboutRow[] };
 
 /** A provider's CLI version, status and location. */
 function providerSection(cli: ProviderAbout): AboutSection {
@@ -107,9 +107,7 @@ export function aboutSections(
         {
           label: "Started by",
           value:
-            runtime.launcher === "stdio"
-              ? "Codex plugin"
-              : "Foreground process",
+            runtime.launcher === "stdio" ? "Host plugin" : "Foreground process",
         },
         {
           label: "Data directory",
@@ -123,11 +121,12 @@ export function aboutSections(
 
 /** Every About row as text for bug reports, with each provider's readiness. */
 export function aboutDiagnostics(
+  pluginName: string,
   { providers }: AboutInfo,
   sections: AboutSection[],
 ) {
   return [
-    "Subagent Platform for Codex",
+    pluginName,
     ...sections.map(
       ({ title, rows }) =>
         `\n${title}\n${rows.map(({ label, value, copy }) => `${label}: ${copy ?? value}`).join("\n")}`,

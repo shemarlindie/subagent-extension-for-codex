@@ -2,6 +2,9 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
     "src/hosts/codex/service/stdio.ts",
+    "src/hosts/claude-code/mod/register.tsx",
+    "src/hosts/claude-code/mod/runtime/timers.ts",
+    "src/hosts/claude-code/service/stdio.ts",
     "src/core/service/projects-cli.ts",
     "src/core/service/platform/service/node-version.ts",
     "src/panel/app/app.ts",
@@ -9,14 +12,14 @@
     "dev/panel/host/panel.ts",
     "dev/panel/host/field-error-demo.tsx",
     "dev/panel/host/showcase.ts",
-    "dev/panel/capture/panel-video.ts",
-    "dev/panel/capture/comparison.ts",
     "dev/panel/fixture-service/service.ts",
     "dev/service/demo-service.ts",
+    "dev/claude-code/fixture-server.ts",
     "src/providers/claude/service/events/sdk-message-coverage.ts",
     "scripts/*.mjs"
   ],
   "ignoreBinaries": ["where"],
+  "ignoreDependencies": ["claude-code"],
   "project": [
     "src/**/*.{ts,tsx,mjs}",
     "dev/**/*.{ts,tsx}",

@@ -3,12 +3,14 @@ import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 
 import type { DraftTarget } from "../../features/tasks/chat/drafts/draft-follower.ts";
+import { CONNECTION, type ConnectionLabel } from "./connection.ts";
 import type { UpdateRead, ViewRequest } from "./panel-view.ts";
 import { UpdateFollower } from "./update-follower.ts";
 
 function fixture(
   t: { onTestFinished(fn: () => void): void },
   answer: (args: Record<string, unknown>, signal: AbortSignal) => unknown,
+  manualReconnect = false,
 ) {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
   let closed = false;
@@ -21,7 +23,7 @@ function fixture(
   /** Each wait's arguments, with its `wait_id` in `ids`. */
   const calls: Record<string, unknown>[] = [];
   const ids: unknown[] = [];
-  const statuses: string[] = [];
+  const statuses: ConnectionLabel[] = [];
   /** What the follower passed on, in order. */
   const received: string[] = [];
   let target: DraftTarget | undefined;
@@ -31,6 +33,7 @@ function fixture(
   const follower = new UpdateFollower({
     closed: () => closed,
     hidden: () => false,
+    manualReconnect: () => manualReconnect,
     tool: async <T>(
       name: string,
       { wait_id, ...args }: Record<string, unknown>,
@@ -93,7 +96,7 @@ test("each wait sends the last revision, and one that returns at once with nothi
   assert.equal(calls.length, 3);
   // Only the new revision is passed on.
   assert.deepEqual(received, ["boot:1"]);
-  assert.deepEqual(new Set(statuses), new Set(["Connected"]));
+  assert.deepEqual(new Set(statuses), new Set([CONNECTION.connected]));
 });
 
 test("a draft target goes with the wait, and its draft to the chat feature", async (t) => {
@@ -122,6 +125,30 @@ test("a draft target goes with the wait, and its draft to the chat feature", asy
   assert.equal(drafts(), 1);
 });
 
+test("manual reconnect skips the remaining backoff and requests a fresh view", async (t) => {
+  let offline = true;
+
+  const { follower, statuses, received, calls } = fixture(
+    t,
+    () => {
+      if (offline) throw Error("Offline");
+
+      return { revision: "restarted:1" };
+    },
+    true,
+  );
+
+  follower.follow("boot:1");
+  await vi.advanceTimersByTimeAsync(2000);
+  assert.deepEqual(statuses, [CONNECTION.reconnecting, CONNECTION.failed]);
+  offline = false;
+  follower.restart();
+  await vi.advanceTimersByTimeAsync(0);
+  assert.equal(statuses.at(-1), CONNECTION.connected);
+  assert.equal(calls.at(-1)?.after, undefined);
+  assert.deepEqual(received, ["restarted:1"]);
+});
+
 test("a failed wait reports reconnecting and retries after 2 s, doubling to 30 s", async (t) => {
   let failures = 6;
 
@@ -135,7 +162,7 @@ test("a failed wait reports reconnecting and retries after 2 s, doubling to 30 s
   await vi.advanceTimersByTimeAsync(0);
   assert.equal(calls.length, 1);
   assert.equal(calls[0]?.after, "boot:1");
-  assert.deepEqual(statuses, ["Reconnecting…"]);
+  assert.deepEqual(statuses, [CONNECTION.reconnecting]);
 
   for (const [delay, count] of [
     [2000, 2],
@@ -153,7 +180,7 @@ test("a failed wait reports reconnecting and retries after 2 s, doubling to 30 s
     assert.equal(calls.at(-1)?.after, undefined);
   }
 
-  assert.equal(statuses.at(-1), "Connected");
+  assert.equal(statuses.at(-1), CONNECTION.connected);
 });
 
 test("a view request goes with each wait, and its view applies before the draft", async (t) => {
