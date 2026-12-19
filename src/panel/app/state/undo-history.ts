@@ -211,14 +211,6 @@ export class UndoHistory {
     }
   }
 
-  /** A queued change can supply the next step before it runs. */
-  canStep(direction: Direction) {
-    return (
-      this.queued > 0 ||
-      (direction === "undo" ? this.past : this.future).length > 0
-    );
-  }
-
   /** Undoes `count` changes, newest first, stopping at a failure. */
   undo(count = 1) {
     return this.repeat(count, "undo");

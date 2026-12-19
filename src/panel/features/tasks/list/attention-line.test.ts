@@ -17,7 +17,6 @@ test("names what each task that needs attention waits on", () => {
       "preview-stacked-questions",
       "preview-folder-trust",
       "preview-oversized-permission",
-      "preview-edit-permission",
       "preview-claude-mcp-tool",
       "preview-mcp-tool",
     ].map(line),
@@ -25,7 +24,6 @@ test("names what each task that needs attention waits on", () => {
       "Which sign-in methods should ship in the first release? +2 more",
       "Run git diff --stat HEAD~3 -- src/session?",
       "Write sessions.json?",
-      "Edit refresh.ts?",
       "Run save_note?",
       "Run save_note?",
     ],
@@ -64,6 +62,11 @@ test("asks about other permission requests by what they would do", () => {
       ...task,
       pending_input: { id: "request", kind: "permission", tool, input },
     });
+
+  assert.equal(
+    ask("NotebookEdit", { notebook_path: "/repo/analysis.ipynb" }),
+    "Edit analysis.ipynb?",
+  );
 
   assert.equal(
     ask("WebFetch", { url: "https://example.com/docs", prompt: "Summarize" }),

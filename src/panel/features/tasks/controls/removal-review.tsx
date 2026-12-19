@@ -6,9 +6,28 @@ import { Icon } from "../../../shared/components/icons/icons.tsx";
 import { BackButton } from "../../../shared/components/navigation/back-button.tsx";
 import { SearchField } from "../../../shared/components/search/search-field.tsx";
 import { DialogHeading } from "../../../shared/dialogs/dialog-heading.tsx";
-import { matchesReview, reviewLists, type ReviewKind } from "./removal-list.ts";
 import { ReviewRows } from "./review-rows.tsx";
 import { removalCount } from "./task-deletion.ts";
+
+const lists = {
+  tasks: {
+    title: "Tasks to remove",
+    unit: "task",
+    searchLabel: "Search tasks, paths or branches",
+  },
+  changes: {
+    title: "Worktrees with changes",
+    unit: "worktree",
+    searchLabel: "Search worktrees with changes",
+  },
+  folders: {
+    title: "Missing folders",
+    unit: "folder",
+    searchLabel: "Search folder paths",
+  },
+};
+
+export type ReviewKind = keyof typeof lists;
 
 type RemovalReviewProps = {
   kind: ReviewKind;
@@ -17,6 +36,22 @@ type RemovalReviewProps = {
   folders?: string[];
   onChange: (kind?: ReviewKind) => void;
 };
+
+function matchesReview(item: TaskDeletionTarget | string, search: string) {
+  if (typeof item === "string") return item.toLowerCase().includes(search);
+
+  const { title, id, repository, worktree, branch, retainedWorktree } = item;
+
+  return [
+    title,
+    id,
+    repository,
+    worktree,
+    branch,
+    retainedWorktree?.worktree,
+    retainedWorktree?.branch,
+  ].some((value) => value?.toLowerCase().includes(search));
+}
 
 /** Search only filters the review. The confirmation covers the full selection. */
 export function RemovalReview({
@@ -34,7 +69,7 @@ export function RemovalReview({
     ? items.filter((item) => matchesReview(item, search))
     : items;
 
-  const { title, unit, searchLabel } = reviewLists[kind];
+  const { title, unit, searchLabel } = lists[kind];
 
   function handleKey(event: KeyboardEvent) {
     if (event.key !== "Escape") return;

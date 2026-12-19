@@ -7,21 +7,8 @@ import type {
 import { busyStatuses } from "../../../../core/shared/tasks/model.ts";
 import { rowStatus } from "../../../../core/shared/tasks/task-status.ts";
 import type { Snapshot, Task } from "../../../app/state/types.ts";
-import { selectedTask } from "../list/selectors.ts";
 import { completeParagraphs } from "./drafts/complete-paragraphs.ts";
 import type { DraftState } from "./drafts/draft-state.ts";
-
-/** The last visible message, including paragraphs added to a streaming reply. */
-export function chatEnd(state: Snapshot) {
-  const task = selectedTask(state);
-  const items = state.chat?.items;
-  const last = (task && draftRow(task, state.draft, items)) ?? items?.at(-1);
-
-  return {
-    id: last?.id,
-    text: last?.kind === "message" ? last.message.text : undefined,
-  };
-}
 
 export type ChildStart = {
   kind: "child-start";

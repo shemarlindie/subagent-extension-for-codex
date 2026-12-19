@@ -1,5 +1,4 @@
 import { providerDefinitions } from "../../../core/shared/providers/registry.ts";
-import type { AboutSection } from "./about-details.ts";
 import type { SettingsSearch } from "./search/settings-search.ts";
 
 /**
@@ -49,7 +48,7 @@ function rowText(group: string, label: string) {
 }
 
 // An empty search matches everything.
-const aboutRowMatches = (
+export const aboutRowMatches = (
   search: SettingsSearch,
   group: string,
   label: string,
@@ -90,17 +89,4 @@ export function aboutSearchMatches(
   );
 
   return rows.length + (aboutDiagnosticsMatch(search) ? 1 : 0);
-}
-
-/** Filter the visible rows without narrowing copied diagnostics. */
-export function visibleAboutSections(
-  sections: AboutSection[],
-  search: SettingsSearch,
-) {
-  return sections
-    .map(({ title, rows }) => ({
-      title,
-      rows: rows.filter(({ label }) => aboutRowMatches(search, title, label)),
-    }))
-    .filter(({ rows }) => rows.length);
 }

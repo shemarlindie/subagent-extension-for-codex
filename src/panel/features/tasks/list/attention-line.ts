@@ -10,13 +10,10 @@ type Request = NonNullable<Task["pending_input"]>;
 const text = (value: unknown) =>
   typeof value === "string" && value.trim() ? value.trim() : undefined;
 
-/** File tools, named by the verb a reader expects. */
+/** File tools whose name isn't the verb a reader expects. */
 const FILE_VERBS: Partial<Record<string, string>> = {
-  Write: "Write",
-  Edit: "Edit",
   MultiEdit: "Edit",
   NotebookEdit: "Edit",
-  Read: "Read",
 };
 
 /** A Claude MCP tool's own name, without the `mcp__server__` prefix. */

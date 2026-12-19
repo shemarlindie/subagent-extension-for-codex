@@ -130,14 +130,6 @@ export function removalCount(count: number, label: string) {
   return `${count.toLocaleString()} ${count === 1 ? label : plural(label)}`;
 }
 
-export function changedFilesLabel(count: number, untracked = 0) {
-  const files = removalCount(count, "changed file");
-
-  return untracked
-    ? `${files} (${untracked.toLocaleString()} untracked)`
-    : files;
-}
-
 /** Totals of what a removal deletes and keeps. */
 export function deletionTotals(preview: TaskDeletionPreview | undefined) {
   const tasks = preview?.tasks ?? [];

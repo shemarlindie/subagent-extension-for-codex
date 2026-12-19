@@ -31,7 +31,7 @@ type AboutRow = {
   dataDirectory?: true;
 };
 
-export type AboutSection = { title: string; rows: AboutRow[] };
+type AboutSection = { title: string; rows: AboutRow[] };
 
 /** A provider's CLI version, status and location. */
 function providerSection(cli: ProviderAbout): AboutSection {
