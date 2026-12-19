@@ -9,11 +9,16 @@ type CopyButtonProps = {
   label?: string;
 };
 
-/** An icon button that copies, showing a check for a moment after. */
+/**
+ * An icon button that copies, showing a check for a moment after. The copy
+ * shape fills its square, so it draws smaller than other icons to look the
+ * same size beside them.
+ */
 export const CopyButton = ({ id, text, label = "Copy" }: CopyButtonProps) => (
   <IconAction
     id={id}
     icon={copyIcon(id)}
+    iconSize={12}
     label={label}
     quiet
     onPress={copyPress(id, text)}
