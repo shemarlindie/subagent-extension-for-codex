@@ -1,4 +1,5 @@
 import { promptCacheLeft } from "../../../../../core/shared/providers/prompt-cache.ts";
+import { slashCommand } from "../../../../../core/shared/tasks/conversation/commands.ts";
 import { formatCount } from "../../../../../core/shared/text.ts";
 import { providerName } from "../../../../../panel/features/providers/provider-name.ts";
 import { contextUsage } from "../../../../../panel/features/tasks/chat/composer/context-usage.ts";
@@ -20,6 +21,8 @@ import { Facts, type Fact } from "../../ui/facts.tsx";
 import { Failure, Help } from "../../ui/feedback.tsx";
 import { Level } from "../../ui/level.tsx";
 import { redrawAt, view } from "../../ui/view.ts";
+import { chatTimeline } from "../chat/chat-timeline.ts";
+import { compactState } from "./compact-state.ts";
 import { taskHeading } from "./navigation.ts";
 
 const COMPACT = "/compact";
@@ -100,22 +103,39 @@ function WorkerFacts({ task }: { task: Task }) {
   return <Facts facts={facts} />;
 }
 
+/** Where the latest `/compact` stands, once Chat reaches the latest turn. */
+function compactTurn(task: Task) {
+  const timeline = chatTimeline(task);
+  if (!timeline || timeline.chat.newer) return undefined;
+
+  return compactState(task, timeline.items);
+}
+
+type CompactActionProps = {
+  task: Task;
+  compact: ReturnType<typeof compactTurn>;
+};
+
 /**
- * Sends `/compact` as a steer, which waits for the current turn to end. Once
- * sent, it reads Queued until the worker takes it.
+ * Sends `/compact` as a steer, which waits for the current turn to end. It
+ * reads Queued until its turn runs, then Compacting and Compacted until a
+ * later message adds context to compact.
  */
-function CompactAction({ task }: { task: Task }) {
+function CompactAction({ task, compact }: CompactActionProps) {
   const { controller, local, state } = view();
 
   const queued = [...task.pending_steers, ...task.queue].some(
-    ({ message }) => message.trim() === COMPACT,
+    ({ message }) => slashCommand(message) === "compact",
   );
+
+  let label = compact?.label ?? "Compact";
+  if (queued) label = "Queued";
 
   return (
     <Action
       id="worker-compact"
-      label={queued ? "Queued" : "Compact"}
-      disabled={queued || state.busy || !state.connected}
+      label={label}
+      disabled={queued || Boolean(compact) || state.busy || !state.connected}
       onPress={async () => {
         const failure = await controller.taskActions.sendMessage(
           task,
@@ -133,6 +153,7 @@ function CompactAction({ task }: { task: Task }) {
 function ContextCard({ task }: { task: Task }) {
   const usage = contextUsage(task);
   const failure = view().local.get<string>("preview:compact-error");
+  const compact = compactTurn(task);
 
   return (
     <Card appearance="outline">
@@ -160,11 +181,12 @@ function ContextCard({ task }: { task: Task }) {
         <Box columnGap="sm" alignItems="center">
           <Box flexGrow={1} flexShrink={1}>
             <Help>
-              {usage?.note ??
+              {compact?.text ??
+                usage?.note ??
                 "Context use appears after the worker’s first response."}
             </Help>
           </Box>
-          <CompactAction task={task} />
+          <CompactAction task={task} compact={compact} />
         </Box>
         {failure && <Failure>{failure}</Failure>}
       </Box>
