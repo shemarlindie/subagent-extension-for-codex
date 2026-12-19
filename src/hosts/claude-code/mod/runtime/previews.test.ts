@@ -37,7 +37,7 @@ const initial = {
   previews: { hash: "done", tasks: [done] },
 };
 
-test("a hidden preview follows work, keeps the finished pin and stops polling", async () => {
+test("a hidden preview follows work, keeps the finished composer pin and stops polling", async () => {
   const { call, previews, follow } = hiddenPanel();
 
   call
@@ -52,7 +52,7 @@ test("a hidden preview follows work, keeps the finished pin and stops polling", 
 
   follow(previews);
   await flush();
-  previews.pin(done.id);
+  previews.toggleComposerPin(done.id);
 
   await vi.advanceTimersByTimeAsync(100);
 
@@ -66,12 +66,12 @@ test("a hidden preview follows work, keeps the finished pin and stops polling", 
   await vi.advanceTimersByTimeAsync(20000);
   expect(call).toHaveBeenCalledTimes(2);
   expect(previews.summary?.kind).toBe("completed");
-  previews.pin(done.id);
+  previews.toggleComposerPin(done.id);
   expect(previews.summary).toBeUndefined();
 
-  previews.pin(done.id);
+  previews.toggleComposerPin(done.id);
   previews.receive({ hash: "empty", tasks: [] });
-  expect(previews.pinned).toBeUndefined();
+  expect(previews.composerPin).toBeUndefined();
 });
 
 test("an unread result stays above working tasks until marked read", () => {
@@ -90,9 +90,9 @@ test("an unread result stays above working tasks until marked read", () => {
 
   previews.receive({ hash: "attention", tasks: [working, unread, input] });
   expect(previews.summary).toBe(input);
-  previews.pin(working.id);
+  previews.toggleComposerPin(working.id);
   expect(previews.summary).toBe(working);
-  previews.pin(working.id);
+  previews.toggleComposerPin(working.id);
 
   previews.receive({ hash: "unread", tasks: [working, unread] });
   expect(previews.summary).toBe(unread);

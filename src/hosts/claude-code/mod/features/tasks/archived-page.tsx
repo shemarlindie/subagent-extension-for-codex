@@ -1,5 +1,5 @@
+import { matchesSearch } from "../../../../../core/shared/tasks/task-list.ts";
 import type { TaskList } from "../../../../../panel/app/state/types.ts";
-import { checkoutLabel } from "../../../../../panel/features/projects/selectors.ts";
 import { formatArchivedAt } from "../../../../../panel/features/tasks/archive/archived-at.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Page } from "../../layout/page.tsx";
@@ -10,7 +10,6 @@ import { SearchField } from "../../ui/field.tsx";
 import { sectionGap, view } from "../../ui/view.ts";
 import { scopeSubtitle } from "./list-controls.tsx";
 import { leaveListPage } from "./list-view.ts";
-import { matchesWords } from "./word-search.ts";
 
 /** View state that lasts while the page is open. */
 const STATE = "page:archived:";
@@ -80,9 +79,7 @@ export function ArchivedPage() {
   const searching = local.get(SEARCHING, false);
   const reload = () => local.clear(`${STATE}read:`);
 
-  const tasks = all.filter((task) =>
-    matchesWords(query, [task.title, checkoutLabel(task)]),
-  );
+  const tasks = all.filter((task) => matchesSearch(task, query.trim()));
 
   const shown = local.get(SHOWN, PAGE_SIZE);
 
