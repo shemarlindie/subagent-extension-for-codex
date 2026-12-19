@@ -102,18 +102,18 @@ async function sessionTarget(c: Control, root: string, repository: string) {
   if (!within(folder, checkout)) return undefined;
   if (checkout === folder) return checkout;
 
+  const open = `Open a session in the nested repository ${checkout}`;
+  if (folder !== root) throw new Error(`${open}.`);
+
   // A worktree inside the session root inherits approval when the root is added.
   if (
-    folder === root &&
-    ((await isApproved(c, checkout)) ||
-      (await worktreeMain(checkout, [root]).catch(() => undefined)))
+    (await isApproved(c, checkout)) ||
+    (await worktreeMain(checkout, [root]).catch(() => undefined))
   ) {
     return checkout;
   }
 
-  throw new Error(
-    `Open a session in the nested repository ${checkout} to start a task there.`,
-  );
+  throw new Error(`${open} or add it in the standalone console.`);
 }
 
 /** Approve only the host's session project, after checking the requested target. */
