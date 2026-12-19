@@ -13,6 +13,7 @@ import {
 } from "./panel-call.ts";
 import { PANE_TITLE, type Host } from "./runtime/host.ts";
 import { createPanel, type Panel } from "./runtime/panel.ts";
+import { removeStaleRequests } from "./runtime/request-file.ts";
 import { bindTimers } from "./runtime/timers.ts";
 import { Help } from "./ui/feedback.tsx";
 import { drawWith } from "./ui/view.ts";
@@ -74,6 +75,18 @@ function engineHost($: EngineInterface): Host {
 
       return path;
     },
+    async listDataFiles(folder) {
+      const dir = `${(await $.process.hookEnv()).CLAUDE_PLUGIN_DATA}/${folder}`;
+      const entries = await $.fs.list(dir);
+
+      return entries
+        .filter(({ kind }) => kind === "file")
+        .map(({ name, mtimeMs }) => ({
+          name,
+          mtimeMs,
+          path: `${dir}/${name}`,
+        }));
+    },
     removeFile: (path) => $.fs.remove(path),
     storedKeys: () => $.store.keys(),
     load: (key) => $.store.get(key),
@@ -126,8 +139,12 @@ export function register(on: On) {
 
   on("session.start", async ($, event, next) => {
     bindTimers($);
+
     // A hot install can skip mcp.connect. Prepare for a subsequent reconnect.
-    await publishPaneVerifier($);
+    await Promise.all([
+      publishPaneVerifier($),
+      removeStaleRequests(engineHost($)),
+    ]);
 
     await $.command.register({
       name: "delegated-work",
@@ -145,6 +162,12 @@ export function register(on: On) {
         properties: { task_id: { type: "string" } },
       },
     });
+
+    return next(event);
+  });
+
+  on("session.end", async (_$, event, next) => {
+    await panel?.requestFile.clear();
 
     return next(event);
   });

@@ -26,6 +26,10 @@ export type Host = {
   }) => Promise<string>;
   /** Writes a file under the plugin's data folder and returns its path. */
   writeDataFile: (name: string, text: string) => Promise<string>;
+  /** Lists regular files in a folder under the plugin's data directory. */
+  listDataFiles: (
+    folder: string,
+  ) => Promise<{ name: string; path: string; mtimeMs: number }[]>;
   removeFile: (path: string) => Promise<void>;
   /** The keys saved across sessions, with how to read, write and remove one. */
   storedKeys: () => Promise<string[]>;

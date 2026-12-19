@@ -114,8 +114,9 @@ export async function terminal(
       );
 
       if (
-        !pane.some((row) => row?.startsWith("• Conversation ")) ||
-        pane.includes("Loading messages…")
+        !pane.some((row) => row?.includes(" Conversation ")) ||
+        pane.includes("Loading messages…") ||
+        pane.some((row) => row?.includes("Saving request…"))
       ) {
         return;
       }

@@ -5,13 +5,13 @@ import type { Loaded } from "../../runtime/local-state.ts";
 import { ActionCard } from "../../ui/action-card.tsx";
 import { Action } from "../../ui/action.tsx";
 import { Actions } from "../../ui/actions.tsx";
-import { Markdown, Text } from "../../ui/elements.ts";
+import { Text } from "../../ui/elements.ts";
 import { Failure, Help, Loading } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
 import { Notice } from "../../ui/notice.tsx";
 import { completeForm, view } from "../../ui/view.ts";
+import { FileActions } from "../files/file-actions.tsx";
 import { ValueView } from "../files/value-view.tsx";
-import { fileUrl } from "../files/worker-markdown.tsx";
 import { holdAnswer } from "./answered.ts";
 import { currentTarget } from "./chat-timeline.ts";
 import { QuestionForm } from "./question-form.tsx";
@@ -31,15 +31,14 @@ type RequestProps = {
 
 /** What the worker wants to run, with the choice to allow it. */
 function PermissionRequest({ task, request }: RequestProps) {
-  const { controller, host, local, state } = view();
+  const { controller, requestFile, local, state } = view();
   const presentation = inputPresentation(request);
   const { description, ...fields } = presentation.input ?? request.input;
   const key = `permission:${request.id}`;
   const error = local.get<string>(`${key}:error`);
   const hasFields = Object.keys(fields).length > 0;
 
-  /** Decides the request. `saved` is the file of a request too large to display. */
-  const decide = async (approved: boolean, saved?: string) => {
+  const decide = async (approved: boolean) => {
     const current = currentTarget(task);
     if (!current) return;
 
@@ -54,7 +53,7 @@ function PermissionRequest({ task, request }: RequestProps) {
     } else {
       holdAnswer(request, approved ? "Approved" : "Denied");
       local.clear(`${key}:`);
-      if (saved) host.removeFile(saved).catch(() => undefined);
+      await requestFile.clear(request.id);
     }
   };
 
@@ -70,12 +69,12 @@ function PermissionRequest({ task, request }: RequestProps) {
   ];
 
   // A user can decline a request even when its file could not be saved.
-  const deny = (file?: Loaded<string>) => (
+  const deny = (
     <Action
       id={`${key}-deny`}
       label="Deny"
       disabled={state.busy || !state.connected}
-      onPress={() => decide(false, file?.value)}
+      onPress={() => decide(false)}
     />
   );
 
@@ -85,7 +84,7 @@ function PermissionRequest({ task, request }: RequestProps) {
       label={presentation.approveLabel}
       primary
       disabled={state.busy || !state.connected || (file && !file.value)}
-      onPress={() => decide(true, file?.value)}
+      onPress={() => decide(true)}
     />
   );
 
@@ -106,7 +105,7 @@ function PermissionRequest({ task, request }: RequestProps) {
       )}
       {message}
       <Actions>
-        {deny()}
+        {deny}
         {allow()}
       </Actions>
     </ActionCard>
@@ -115,12 +114,7 @@ function PermissionRequest({ task, request }: RequestProps) {
   if (form !== undefined) return form;
 
   // Approval waits until the full request is in a file the user can open.
-  const file = local.load(`request-file:${request.id}`, () =>
-    host.writeDataFile(
-      `requests/${request.id.replace(/[^\w.-]/g, "_")}.json`,
-      JSON.stringify({ tool: request.tool, input: request.input }, null, 2),
-    ),
-  );
+  const file = requestFile.load(request);
 
   return (
     <ActionCard
@@ -129,16 +123,13 @@ function PermissionRequest({ task, request }: RequestProps) {
       title={TOO_LARGE.heading}
       detail={request.tool}
     >
-      {file.loading && <Loading />}
-      {file.value && (
-        <Markdown
-          text={`Review the [full request](${fileUrl(file.value)}) before you choose.`}
-        />
-      )}
+      <Text>Review the full request before you choose.</Text>
+      {file.loading && <Loading label="Saving request…" />}
+      {file.value && <FileActions path={file.value} openable />}
       {file.error && <Failure>{file.error}</Failure>}
       {message}
       <Actions>
-        {deny(file)}
+        {deny}
         {allow(file)}
       </Actions>
     </ActionCard>

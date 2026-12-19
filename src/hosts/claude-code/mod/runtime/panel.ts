@@ -13,6 +13,7 @@ import type { Host } from "./host.ts";
 import { LocalState } from "./local-state.ts";
 import { localStorageOver } from "./local-storage.ts";
 import { Previews } from "./previews.ts";
+import { RequestFile } from "./request-file.ts";
 import { ModTransport } from "./transport.ts";
 
 /** One session's panel: the shared controller with this mod's view state. */
@@ -20,6 +21,7 @@ export type Panel = {
   host: Host;
   controller: Controller;
   local: LocalState;
+  requestFile: RequestFile;
   storage: Storage;
 
   previews?: Previews;
@@ -83,6 +85,7 @@ export async function createPanel(host: Host): Promise<Panel> {
     controller.run(() => host.scroll(to)),
   );
 
+  const requestFile = new RequestFile(host, local);
   let previous = controller.getSnapshot();
   let warned = false;
 
@@ -151,6 +154,7 @@ export async function createPanel(host: Host): Promise<Panel> {
     const before = previous;
     const state = controller.getSnapshot();
     clearPages(state);
+    requestFile.retain(selectedTask(state)?.pending_input?.id);
     if (transport.visible) notify(state);
     transport.offline = connectionTrouble(state.connection);
     previous = state;
@@ -199,6 +203,7 @@ export async function createPanel(host: Host): Promise<Panel> {
     host,
     controller,
     local,
+    requestFile,
     storage,
 
     showSession: (id) =>
@@ -254,6 +259,7 @@ export async function createPanel(host: Host): Promise<Panel> {
 
       if (!next) {
         setClock();
+        void requestFile.clear();
         // Reopened inputs need the current draft, not the previous mount's initial text.
         local.forget("field:");
       }

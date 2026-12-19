@@ -11,14 +11,14 @@ export const copyPress =
   (id: string, text: string) => async (surface: RenderSurface) => {
     const { host, local } = view();
     await host.copy(text, surface);
-    local.set(`copied:${id}`, Date.now());
+    local.set("copied", { id, at: Date.now() });
   };
 
 /** Whether the button with `id` just copied, redrawing once that ends. */
 function justCopied(id: string) {
-  const at = view().local.get<number>(`copied:${id}`);
-  if (!at || Date.now() >= at + COPIED_MS) return false;
-  redrawAt(at + COPIED_MS);
+  const last = view().local.get<{ id: string; at: number }>("copied");
+  if (last?.id !== id || Date.now() >= last.at + COPIED_MS) return false;
+  redrawAt(last.at + COPIED_MS);
 
   return true;
 }

@@ -189,9 +189,11 @@ task. **Open in sidebar** opens the previewed task in the pane.
 - **Changes** summarizes recorded edits for the task or its latest turn. **Ask
   Claude Code** drafts a review request. **Insert** adds it to your prompt and
   **Send** submits it.
-- When a permission request is too large to display, the pane links to a file
-  with the full request. Review it there before you allow or deny the request.
-  Review oversized questions in the standalone console.
+- When a permission request is too large to display, use **Copy path** to open
+  the full request in an editor before you allow or deny it. The pane removes
+  its copy when the request clears, you switch tasks or you close the pane or
+  session. On startup, it removes request files older than a day. Review
+  oversized questions in the standalone console.
 - The terminal keeps local **Open** links. Opening them depends on the terminal.
   Desktop, VS Code and mobile receive plain text for `file:` links.
 - Desktop and supported terminals can display PNGs. VS Code and mobile show the

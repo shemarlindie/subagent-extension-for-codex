@@ -13,13 +13,13 @@ type FileActionsProps = {
 
 /** Copies a file's path, and opens a verified artifact in the terminal. */
 export function FileActions({ path, openable = false }: FileActionsProps) {
-  const id = openable ? "copy-path" : "copy-reference";
+  const id = `file:${path}`;
 
   return (
     <PageLinks>
       {openable && isTerminal() && <Link href={fileUrl(path)} label="Open" />}
       <Action
-        id={id}
+        id={openable ? "copy-path" : "copy-reference"}
         icon={copyIcon(id)}
         label={copyLabel(id, "Copy path")}
         quiet
