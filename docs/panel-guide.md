@@ -319,15 +319,13 @@ Expand a child to read its tools, messages and result. Finished, failed and
 interrupted children move into history. If the parent turn ends without a
 recorded outcome for a child, its card shows **Outcome not reported**.
 
-In **New task**, **Advanced task** or a follow-up,
-[attach up to 20 files](mcp-reference.md#attachments) totaling 50 MiB per
-message.
-
-- In Codex or the browser, choose **Attach files**, drop files onto the message
-  or paste a file or screenshot. Select a chip to preview text and images before
-  sending. After sending, hover or focus for a summary. Select a chip to open
-  the file in [the available viewer](host-capabilities.md#opening-files). Extra
-  chips fold behind **+N more**.
+In **New task**, **Advanced task** or a follow-up, choose **Attach files**, drop
+files onto the message or paste a file or screenshot. A message takes
+[up to 20 files](mcp-reference.md#attachments) totaling 50 MiB. Select a chip to
+preview text and images before sending. After sending, hover or focus a chip for
+its summary, or select it to open the file in
+[the available viewer](host-capabilities.md#opening-files). Extra chips fold
+behind **+N more**.
 
 Your messages and the parent agent's offer **Copy message** and the time sent.
 Actions appear on hover or keyboard focus, and stay visible on touch devices.

@@ -133,13 +133,11 @@ page. The terminal scrolls the body independently. Keep controls in the page
 flow.
 
 Route task pages in `features/inspector/task-page.tsx`. The desk and
-Conversation share Chat data. The desk answers requests, limits and folder trust
-in its Needs you section and calls `local.reveal` to scroll a new action into
-view. Tasks don't open over a desk that waits for an answer. Anchor history
-pages to item IDs. Opening the conversation at its newest message or scrolling
-there reads it through the displayed cursor. The mod can't tell whether the
-window is in view, so replies that arrive later stay unread until the reader
-scrolls there or presses **Mark read through here**.
+Conversation share Chat data. Use `local.reveal` to scroll a new action into
+view, and anchor history pages to item IDs. `canOpenTask` keeps automatic opens
+off a desk that waits for an answer. Conversation marks messages read only
+through the cursor it displayed, as
+[Claude Code](host-capabilities.md#claude-code) describes.
 
 Use `Box` and `Text` from `ui/elements.ts`. Give long labels room to shrink and
 keep actions visible. Let controls wrap or stack with `Labeled` and `isRoomy()`.
@@ -192,15 +190,14 @@ interactions for each surface you specify. Use Vitest for repository tests.
 Follow the [design review](ui-verification.md#design-review). For fields, type
 through a redraw and submit with Enter. For navigation, leave and return with a
 draft or a pending read. Check terminal controls and graphical rendering
-separately. Verify focus, scrolling and session changes in the host before
-claiming support.
+separately.
 
 ## Check in Claude Desktop
 
-Use the Code tab to verify focus, scrolling and prompts before relying on host
-behavior. Renderer replay cannot confirm these interactions. Use the existing
-signed-in app, the installed Claude Code CLI and a fresh folder under your
-private scratch directory. The app can retain chat history.
+Renderer replay can't confirm focus, scrolling, prompts or session changes.
+Check them in the Code tab before claiming support. Use the signed-in app, the
+installed Claude Code CLI and a fresh folder under your private scratch
+directory, since the app can keep chat history.
 
 In a fresh shell at the repository root, set `scratch` to an existing absolute
 scratch path. Pick a unique name. Check that no installed plugin or marketplace
