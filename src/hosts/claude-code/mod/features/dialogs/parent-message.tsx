@@ -65,7 +65,10 @@ export function ParentMessage({
         <Action
           id="handoff-copy"
           label={copyLabel("handoff-copy", "Copy")}
-          onPress={copyPress("handoff-copy", message.value)}
+          // Typing doesn't always redraw, so read the draft when pressed.
+          onPress={(surface) =>
+            copyPress("handoff-copy", message.value)(surface)
+          }
         />
         <Action
           id="handoff-insert"

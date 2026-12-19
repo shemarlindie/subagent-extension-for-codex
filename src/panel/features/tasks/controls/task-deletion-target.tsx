@@ -9,7 +9,7 @@ import { Icon } from "../../../shared/components/icons/icons.tsx";
 import { CheckoutLabel } from "../../projects/checkout-label.tsx";
 import { sessionAlreadyRemoved } from "./session-already-removed.ts";
 import { SessionDeletionResources } from "./session-deletion-resources.tsx";
-import { changedFilesLabel } from "./task-deletion.ts";
+import { removalCount } from "./task-deletion.ts";
 import { TaskResourcesToRemove } from "./task-resources-to-remove.tsx";
 
 type TaskDeletionTargetItemProps = {
@@ -18,6 +18,14 @@ type TaskDeletionTargetItemProps = {
   showRepository?: boolean;
   review?: { open: boolean; onOpenChange: (value: boolean) => void };
 };
+
+function changedFilesLabel(count: number, untracked = 0) {
+  const files = removalCount(count, "changed file");
+
+  return untracked
+    ? `${files} (${untracked.toLocaleString()} untracked)`
+    : files;
+}
 
 export function TaskDeletionTargetItem({
   task,
