@@ -54,8 +54,9 @@ export async function resolvePanelContext(
   c: Control,
   owner: string,
   args: PanelContextInput,
+  session = false,
 ) {
-  args = await withHostRepository(c, args);
+  args = await withHostRepository(c, args, session);
   const target = args.task_id ? c.store.get(args.task_id, owner) : undefined;
 
   if (
@@ -104,7 +105,7 @@ export async function resolvePanelContext(
 
   const candidate =
     !args.repository && !target && args.conversation_id !== null
-      ? await hostProjectCandidate(c, args.host_directory)
+      ? await hostProjectCandidate(c, args.host_directory, session)
       : undefined;
 
   return {
@@ -114,9 +115,10 @@ export async function resolvePanelContext(
             ...candidate,
             // New task may offer it; starting that task adds it with the user's choice.
             auto_register:
-              isGitRoot(candidate) &&
-              !!c.projects &&
-              c.settings.values(owner).projects.auto_register_chat,
+              session ||
+              (isGitRoot(candidate) &&
+                !!c.projects &&
+                c.settings.values(owner).projects.auto_register_chat),
           },
         }
       : {}),

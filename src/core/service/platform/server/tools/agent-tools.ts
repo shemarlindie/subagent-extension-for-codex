@@ -67,10 +67,22 @@ const startInput = (session?: true) =>
       ? startSchema.shape.repository
           .optional()
           .describe(
-            "Absolute folder inside this session's project. Omit it to use the project.",
+            "Absolute folder in the session project or a linked worktree. Subfolders select their containing project or checkout. Omit to use the session project.",
           )
       : startSchema.shape.repository,
   });
+
+/** Both task entrypoints follow the requesting host's project rules. */
+export async function startRepository(
+  { c, owner, host }: ToolContext,
+  directory?: string,
+  repository?: string,
+) {
+  if (host?.sessionProject) return sessionProject(c, directory, repository);
+  await autoRegisterChatProject(c, owner, directory, repository);
+
+  return repository;
+}
 
 /** Both send tools report the same receipt. Each passes its authenticated sender. */
 export async function sendMessage(
@@ -104,7 +116,7 @@ export function agentTools(context: ToolContext) {
       description:
         "Resolve panel defaults for repository, revision and conversation from explicit arguments, host_directory or this conversation's latest task. task_id selects an owned task. null conversation_id means all conversations. Never registers a project or starts work. For a returned panel_project_candidate, ask the user to use Allow tasks here in the panel.",
       schema: panelContextInput,
-      run: (a) => resolvePanelContext(c, owner, a),
+      run: (a) => resolvePanelContext(c, owner, a, host?.sessionProject),
     }),
     list_projects: tool({
       readOnly: true,
@@ -146,13 +158,11 @@ export function agentTools(context: ToolContext) {
       schema: startInput(host?.sessionProject),
       // Null opts out of host correlation; persisted tasks keep the optional string contract.
       run: async (a, hostDirectory) => {
-        let { repository } = a;
-
-        if (host?.sessionProject) {
-          repository = await sessionProject(c, hostDirectory, repository);
-        } else {
-          await autoRegisterChatProject(c, owner, hostDirectory, repository);
-        }
+        const repository = await startRepository(
+          context,
+          hostDirectory,
+          a.repository,
+        );
 
         return c.start(
           owner,

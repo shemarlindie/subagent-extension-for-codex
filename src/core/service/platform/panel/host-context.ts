@@ -15,13 +15,14 @@ import { within } from "../../features/workspaces/workspace.ts";
 export async function withHostRepository(
   c: Control,
   args: Record<string, unknown>,
+  session = false,
 ) {
   if (args.repository !== undefined || args.task_id !== undefined) return args;
   const directory = args.host_directory;
   if (typeof directory !== "string") return args;
 
   try {
-    const candidate = await hostProjectCandidate(c, directory);
+    const candidate = await hostProjectCandidate(c, directory, session);
     if (!candidate) return args;
 
     const repository = await projectRepository(c, candidate.repository);
@@ -43,15 +44,27 @@ const permissionDenied = (error: unknown) =>
     String((error as { stderr?: unknown }).stderr),
   );
 
+/** The closest individually registered project containing a plain folder. */
+export function registeredFolder(c: Control, actual: string) {
+  return c.projects
+    ?.list()
+    .filter(
+      (project) =>
+        project.kind === "repository" && within(project.repository, actual),
+    )
+    .map((project) => project.repository)
+    .sort((a, b) => b.length - a.length)[0];
+}
+
 /**
- * A local project suggestion for review. This doesn't resolve or grant access.
- * The Git root when there is one, otherwise the nearest registered folder, then
- * the directory itself when it could be registered. A blocked folder stays a
- * candidate with `git` unknown, so adding it can say what to change.
+ * A Git root or plain folder, without granting access. Only chat suggestions
+ * can use a registered ancestor or show a blocked folder for manual approval.
+ * A session project needs the host's own usable folder.
  */
 export async function hostProjectCandidate(
   c: Control,
   directory?: string,
+  session = false,
 ): Promise<{ repository: string; git?: GitState } | undefined> {
   if (!directory) return undefined;
 
@@ -64,7 +77,7 @@ export async function hostProjectCandidate(
     try {
       root = await gitWorkTreeRoot(cwd);
     } catch (error) {
-      if (permissionDenied(error)) return { repository: cwd };
+      if (!session && permissionDenied(error)) return { repository: cwd };
       throw error;
     }
 
@@ -80,14 +93,7 @@ export async function hostProjectCandidate(
 
     const actual = await realpath(cwd);
 
-    const registered = c.projects
-      ?.list()
-      .filter(
-        (project) =>
-          project.kind === "repository" && within(project.repository, actual),
-      )
-      .map((project) => project.repository)
-      .sort((a, b) => b.length - a.length)[0];
+    const registered = session ? undefined : registeredFolder(c, actual);
 
     if (!registered) await assertPlainFolderAllowed(actual);
 

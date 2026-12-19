@@ -1,3 +1,4 @@
+import { isAbsolute } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import type { HostAdapter } from "../../../core/service/platform/host/host-adapter.ts";
@@ -38,7 +39,9 @@ export const claudeCodeHost: HostAdapter = {
       process.env.CLAUDE_CODE_SESSION_ID;
 
     return {
-      ...(directory ? { directory: pathToFileURL(directory).href } : {}),
+      ...(directory && isAbsolute(directory)
+        ? { directory: pathToFileURL(directory).href }
+        : {}),
       ...(typeof session === "string" ? { conversation: session } : {}),
     };
   },

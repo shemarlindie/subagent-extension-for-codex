@@ -217,9 +217,13 @@ disable the plugin to prevent recursive delegation.
 The proxy sends `CLAUDE_PROJECT_DIR`, which Claude Code sets to the folder the
 session runs in, as the directory hint. `start_task` resolves it to its Git
 root, or the folder itself without Git, approves it if needed and uses it when
-`repository` is omitted. A `repository` must be inside that project or one of
-its linked worktrees. The service refuses any other folder. The pane has no
-project management.
+`repository` is omitted. An approved parent never replaces a plain session
+folder. A subfolder selects its checkout or the closest approved plain project
+within the session folder. Linked worktrees of the project are also valid
+targets. To use a nested repository, open a session there. For repositories
+inside the session folder, you can also grant approval in the standalone
+console. The pane has no project management. If the session folder is
+unavailable, task starts fail even when another project is approved.
 
 ## Verification boundary
 

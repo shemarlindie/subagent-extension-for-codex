@@ -4,10 +4,11 @@ import { isAbsolute } from "node:path";
 import {
   hostProjectCandidate,
   isGitRoot,
+  registeredFolder,
 } from "../../platform/panel/host-context.ts";
 import type { Control } from "../tasks/runtime/control.ts";
-import { linkedCheckout } from "../workspaces/checkout.ts";
-import { gitRepositoryRoot } from "../workspaces/git.ts";
+import { listedWorktrees, worktreeMain } from "../workspaces/checkout.ts";
+import { gitRepositoryRoot, gitWorkTreeRoot } from "../workspaces/git.ts";
 import { within } from "../workspaces/workspace.ts";
 import { projectRepository } from "./projects.ts";
 
@@ -58,43 +59,80 @@ export async function autoRegisterChatProject(
   }
 }
 
-/** Whether a task target is the project root, a folder inside it or one of its linked checkouts. */
-async function insideProject(root: string, repository: string) {
-  if (!isAbsolute(repository)) return false;
-  const actual = await realpath(repository).catch(() => undefined);
-  if (!actual) return false;
+const missingSessionProject =
+  "This session's folder can't be used as a project. Open a session in an accessible project folder.";
 
-  return (
-    within(root, actual) || (await linkedCheckout(actual)).project === root
+/** Verify a linked worktree from the session root before running Git outside it. */
+async function sessionFolder(root: string, actual: string) {
+  if (within(root, actual)) return root;
+
+  const linked = await listedWorktrees(root).catch(() => []);
+
+  for (const { path } of linked) {
+    if (
+      within(path, actual) &&
+      (await worktreeMain(path, [root]).catch(() => undefined))
+    ) {
+      return path;
+    }
+  }
+
+  return undefined;
+}
+
+/** Resolve a folder to its checkout or plain project without granting a new root. */
+async function sessionTarget(c: Control, root: string, repository: string) {
+  if (!isAbsolute(repository)) return undefined;
+  const actual = await realpath(repository).catch(() => undefined);
+  if (!actual || actual === root) return actual;
+
+  const folder = await sessionFolder(root, actual);
+  if (!folder) return undefined;
+
+  const checkout = await gitWorkTreeRoot(actual);
+
+  if (!checkout) {
+    if (folder !== root) return undefined;
+    // A separately approved plain subproject keeps its own scope.
+    const registered = registeredFolder(c, actual);
+
+    return registered && within(root, registered) ? registered : root;
+  }
+
+  if (!within(folder, checkout)) return undefined;
+  if (checkout === folder) return checkout;
+
+  // A worktree inside the session root inherits approval when the root is added.
+  if (
+    folder === root &&
+    ((await isApproved(c, checkout)) ||
+      (await worktreeMain(checkout, [root]).catch(() => undefined)))
+  ) {
+    return checkout;
+  }
+
+  throw new Error(
+    `Open a session in the nested repository ${checkout} to start a task there.`,
   );
 }
 
-/**
- * For a host whose directory is the folder the session runs in: approves that
- * folder's Git root, or the folder itself without Git, and returns the task's
- * repository, which defaults to it. Refuses a target outside it. Without a
- * usable directory, the target must already be approved, as for other hosts.
- */
+/** Approve only the host's session project, after checking the requested target. */
 export async function sessionProject(
   c: Control,
   directory?: string,
   repository?: string,
 ) {
-  const candidate = await hostProjectCandidate(c, directory);
-
-  if (!candidate) {
-    if (repository !== undefined) return repository;
-
-    throw new Error(
-      "This session's folder can't be used as a project. Pass an approved folder as repository.",
-    );
-  }
+  const candidate = await hostProjectCandidate(c, directory, true);
+  if (!candidate) throw new Error(missingSessionProject);
 
   const root = candidate.repository;
 
-  if (repository !== undefined && !(await insideProject(root, repository))) {
+  const target =
+    repository === undefined ? root : await sessionTarget(c, root, repository);
+
+  if (!target) {
     throw new Error(
-      `Tasks from this session can only use its project, ${root}, or a folder inside it.`,
+      `Tasks from this session can only use its project, ${root}, or its linked worktrees.`,
     );
   }
 
@@ -102,7 +140,7 @@ export async function sessionProject(
     await c.projects.register(root);
   }
 
-  return repository ?? root;
+  return target;
 }
 
 /** What an unapproved project needs before a task can use it. */
@@ -124,9 +162,10 @@ export async function currentChatProject(
   directory?: string,
   session = false,
 ) {
-  const candidate = await hostProjectCandidate(c, directory);
+  const candidate = await hostProjectCandidate(c, directory, session);
 
   if (!candidate) {
+    if (session) throw new Error(missingSessionProject);
     throw new Error(
       "The host supplied no usable local project directory. Use the absolute repository path from the task context. If it needs approval, direct the user to Add project in the panel.",
     );
