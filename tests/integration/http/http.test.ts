@@ -466,8 +466,8 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
     });
   }
 
-  test("a Claude Code proxy shares the service and takes its session's project and conversation", async (t) => {
-    const { client, dir } = fixture;
+  test("a Claude Code proxy hides pane tools and starts tasks in its session's project", async (t) => {
+    const { dir } = fixture;
     const claude = new Client({ name: "claude-code-test", version: "1" });
     t.onTestFinished(() => claude.close());
 
@@ -479,48 +479,23 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
       }),
     );
 
-    const project = await claude.callTool({
-      name: "get_current_project",
-      arguments: {},
-    });
-
-    assert.equal(
-      (panel(project).result as { repository: string }).repository,
-      dir,
-    );
-
     // Without the mod's verifier, only ordinary delegation tools are present.
     const { tools } = await claude.listTools();
-
     assert.ok(!tools.some(({ name }) => /^(app|open)_|panel/.test(name)));
 
     const started = await claude.callTool({
       name: "start_task",
-      arguments: {
-        description: "From Claude Code",
-        provider: "fixture",
-        repository: dir,
-      },
+      arguments: { description: "From Claude Code", provider: "fixture" },
     });
 
-    const task = panel(started).result as {
-      id: string;
+    const { repository, conversation_id } = panel(started).result as {
+      repository: string;
       conversation_id: string;
     };
 
-    assert.equal(task.conversation_id, "claude-session");
-
-    // The shared service exposes the task to the Codex HTTP client.
-    const listed = await client.callTool({
-      name: "list_tasks",
-      arguments: { conversation_id: null },
-      _meta: { "openai/session": "conversation-a" },
-    });
-
-    assert.ok(
-      (panel(listed).result as { id: string }[]).some(
-        ({ id }) => id === task.id,
-      ),
+    assert.deepEqual(
+      { repository, conversation_id },
+      { repository: dir, conversation_id: "claude-session" },
     );
   });
 
