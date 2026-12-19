@@ -8,7 +8,7 @@ import { EditField, type EditDraft } from "../../ui/edit-field.tsx";
 import { Box } from "../../ui/elements.ts";
 import { NavRow } from "../../ui/nav-row.tsx";
 import { view } from "../../ui/view.ts";
-import { Handoff } from "./handoff.tsx";
+import { MarkRead } from "./mark-read.tsx";
 import { taskHeading, taskLinks } from "./navigation.ts";
 
 /** Edit the title in place. Only the originating task can close the field. */
@@ -75,15 +75,15 @@ export function TaskActions({ task }: { task: Task }) {
           label={pinned ? "Unpin" : "Pin"}
           onPress={() => taskActions.pins.setPinned([task], !pinned)}
         />
-        <NavRow
-          id="task-read"
-          icon={task.unread ? "preview" : "unread"}
-          immediate
-          label={task.unread ? "Mark read" : "Mark unread"}
-          onPress={() => taskActions.unread.toggle(task)}
-        />
+        <MarkRead task={task} />
         <NavRow id="task-details" {...taskLinks.details} />
-        <Handoff task={task} />
+        <NavRow
+          id="task-handoff"
+          label="Bring to Claude Code"
+          icon="send"
+          disabled={state.busy}
+          onPress={() => controller.open({ kind: "handoff", task })}
+        />
         <NavRow
           id="task-archive"
           icon="archive"

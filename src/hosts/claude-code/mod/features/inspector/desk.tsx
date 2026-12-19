@@ -19,7 +19,7 @@ import { CurrentStep } from "../chat/plan.tsx";
 import { Stop } from "../chat/stop.tsx";
 import { PlanMeter } from "../providers/plan-usage-meter.tsx";
 import { TaskTitle } from "../tasks/task-dot.tsx";
-import { Handoff } from "./handoff.tsx";
+import { MarkRead } from "./mark-read.tsx";
 import { showPage, taskLinks } from "./navigation.ts";
 import { NeedsYou } from "./needs-you.tsx";
 import { workerSummary } from "./worker-page.tsx";
@@ -76,7 +76,7 @@ function Destinations({ task }: { task: Task }) {
         detail={counts && <ChangeSummary {...counts} />}
       />
       <NavRow id="worker" {...taskLinks.worker} detail={workerSummary(task)} />
-      {task.status === "completed" && <Handoff task={task} />}
+      <MarkRead task={task} />
     </Box>
   );
 }

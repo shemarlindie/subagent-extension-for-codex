@@ -36,7 +36,7 @@ export function captureScenes(global: boolean) {
     changes: ["tab-changes", { wait: "added.txt", absent: "Loading…" }],
     worker: ["worker", { wait: "worker-compact" }],
     manage: [...menu, { wait: "manage-archived" }],
-    finished: [{ wait: "task-handoff", absent: "Loading messages…" }],
+    finished: [{ wait: "task-read", absent: "Loading messages…" }],
     // Archive a finished task first. The fixture's other archives are in other projects.
     archived: [
       "menu-task",
