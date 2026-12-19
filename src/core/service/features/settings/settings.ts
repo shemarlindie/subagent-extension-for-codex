@@ -165,7 +165,7 @@ export class Settings {
 
     const record = `settings for ${owner}`;
 
-    const { host_providers: hostProviders = {}, ...stored } = decodeStored(
+    const { host_providers: hostProviders, ...stored } = decodeStored(
       storedSchema,
       row.body,
       record,
@@ -180,9 +180,12 @@ export class Settings {
       delete (stored.models as Record<string, unknown>).global;
     }
 
+    const values = checkStored(settingsSchema(), stored, record);
+
+    // Before host-specific defaults, Codex was the only host.
     return {
-      values: checkStored(settingsSchema(), stored, record),
-      hostProviders,
+      values,
+      hostProviders: hostProviders ?? { codex: values.task.provider },
     };
   }
 

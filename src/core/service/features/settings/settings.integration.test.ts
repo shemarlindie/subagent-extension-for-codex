@@ -1215,3 +1215,30 @@ test("each host saves its own task provider, starting from its default", async (
   assert.equal(settingAt(values, "task.provider"), "claude");
   assert.equal(settingAt(defaults, "task.provider"), "codex");
 });
+
+test("the previous single-host provider stays with Codex after an upgrade", async (t) => {
+  const f = await fixture(t);
+  f.setProviders(["claude", "codex"]);
+  const codex = { id: "codex", defaultProvider: "claude" };
+  const claudeCode = { id: "claude-code", defaultProvider: "codex" };
+  const saved = f.settings.defaults();
+  saved.task.provider = "codex";
+
+  f.store.database.client
+    .prepare("INSERT INTO user_settings(owner,body) VALUES(?,?)")
+    .run("alice", JSON.stringify(saved));
+
+  assert.equal(f.settings.taskInput("alice", {}, [], codex).provider, "codex");
+
+  f.settings.update(
+    "alice",
+    { set: { task: { provider: "claude" } } },
+    "user",
+    claudeCode,
+  );
+
+  f.reopen();
+
+  assert.equal(f.settings.values("alice", codex).task.provider, "codex");
+  assert.equal(f.settings.values("alice", claudeCode).task.provider, "claude");
+});
