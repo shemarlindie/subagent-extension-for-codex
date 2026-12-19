@@ -83,19 +83,41 @@ function stepParts(steps: PlanStep[], working: boolean): BarPart[] {
   ];
 }
 
+type WorkerStatus = { kind: string; label: string };
+
+/** What the worker is doing after its last step, said once while it runs. */
+function statusAfterPlan({ kind, label }: WorkerStatus) {
+  if (kind !== "running") return label;
+
+  return label === "Working" ? "Still working" : `Still working · ${label}`;
+}
+
+/** The status line under a finished plan, with a spinner while it runs. */
+function AfterPlan({ status }: { status: WorkerStatus }) {
+  const text = <Text dimColor>{statusAfterPlan(status)}</Text>;
+  if (status.kind !== "running") return text;
+
+  return <Marked mark={<Icon name="working" dim />}>{text}</Marked>;
+}
+
 type CurrentStepProps = {
   plan: TaskPlan;
   /** The worker is running, so the current step pulses. */
   working: boolean;
+  /** What the worker is doing now, shown once every step is done. */
+  status?: WorkerStatus;
 };
 
 /** Where the plan stands, with a row that opens the full plan. */
-export function CurrentStep({ plan, working }: CurrentStepProps) {
+export function CurrentStep({ plan, working, status }: CurrentStepProps) {
   const { steps, stale } = plan;
   const { done, total } = planProgress(steps);
   const current = stale ? undefined : currentPlanStep(steps);
   const finished = done === total;
   const count = current?.number ?? done;
+
+  // The worker can keep going after its last step, so say what it's doing.
+  const after = finished && working && !stale ? status : undefined;
 
   let label = "Current step";
   let alt = `Step ${count} of ${total}, ${working ? "working" : "waiting"}`;
@@ -105,7 +127,7 @@ export function CurrentStep({ plan, working }: CurrentStepProps) {
     alt = `Previous plan, ${done} of ${total} done`;
   } else if (finished) {
     label = "All steps done";
-    alt = label;
+    alt = after ? statusAfterPlan(after) : `${done} of ${total} done`;
   }
 
   const text = stale
@@ -123,6 +145,7 @@ export function CurrentStep({ plan, working }: CurrentStepProps) {
       onPress={openPlan}
     >
       {text && <Text>{text}</Text>}
+      {after && <AfterPlan status={after} />}
     </Meter>
   );
 }
