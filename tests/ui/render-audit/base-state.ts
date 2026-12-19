@@ -277,6 +277,9 @@ export async function settle() {
     const before = commits();
 
     await act(async () => {
+      // The resizable layout renders again two frames after its panels mount.
+      vi.advanceTimersToNextFrame();
+      vi.advanceTimersToNextFrame();
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
@@ -288,10 +291,20 @@ export async function settle() {
 
 /**
  * Mounts the app shell on the base state with the selected task's Chat shown.
- * Clocks are faked so they tick only when a scenario advances them.
+ * Clocks are faked so they tick only when a scenario advances them. Animation
+ * frames are faked so `settle` can run them at a known point.
  */
 export async function mountBase(t: TestContext, layout: Layout = "wide") {
-  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+  vi.useFakeTimers({
+    toFake: [
+      "setInterval",
+      "clearInterval",
+      "Date",
+      "requestAnimationFrame",
+      "cancelAnimationFrame",
+    ],
+  });
+
   vi.setSystemTime(new Date("2026-11-15T12:05:00.000Z"));
   t.onTestFinished(() => void vi.useRealTimers());
 
